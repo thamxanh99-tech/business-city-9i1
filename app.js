@@ -47,7 +47,7 @@ const T = {
   dash:'My Learning Dashboard',k_comp:'Chapter 6 completion',k_att:'Questions attempted',k_cor:'Correct answers',k_inc:'Incorrect answers',k_first:'First-attempt accuracy',k_all:'Overall accuracy',k_mis:'Missions completed',k_hint:'Hints used',k_self:'Written answers self-assessed',
   strong:'Strongest topics',weakT:'Weakest topics',bySrc:'Performance by source',bySub:'Accuracy by section',none:'No data yet',
   cbPerf:'Coursebook',wbPerf:'Workbook',casePerf:'Case studies',appPerf:'App practice',
-  boardT:'Class Board',bName:'Student',bComp:'Chapter 6',bMis:'Missions',bBoss:'Boss',bAcc:'Accuracy',bUpd:'Last updated',bWeak:'Weak topics',
+  boardT:'Leaderboard',bName:'Student',bComp:'Chapter 6',bMis:'Missions',bBoss:'Boss',bAcc:'Accuracy',bUpd:'Last updated',bWeak:'Weak topics',
   boardTeacher:'Live data from students who opened this app while signed in to Claude.',boardStudent:'Only your teacher can see the whole class. This is the row you are sending:',boardOff:'The Class Board needs you to be signed in to Claude. Right now progress is only saved in this browser, so your teacher cannot see it from another device.',
   csv:'Download CSV',copy:'Copy CSV',copied:'Copied',empty:'No students yet.',loading:'Loading…',
   howT:'How to Play',
@@ -91,7 +91,7 @@ const T = {
   dash:'Bảng theo dõi học tập',k_comp:'Hoàn thành Chương 6',k_att:'Số câu đã làm',k_cor:'Số lần trả lời đúng',k_inc:'Số lần trả lời sai',k_first:'Độ chính xác lần đầu',k_all:'Độ chính xác tổng',k_mis:'Nhiệm vụ hoàn thành',k_hint:'Số gợi ý đã dùng',k_self:'Câu tự luận đã tự đánh giá',
   strong:'Phần mạnh nhất',weakT:'Phần yếu nhất',bySrc:'Kết quả theo nguồn',bySub:'Độ chính xác theo phần',none:'Chưa có dữ liệu',
   cbPerf:'Coursebook',wbPerf:'Workbook',casePerf:'Tình huống',appPerf:'Bài biên soạn thêm',
-  boardT:'Bảng lớp học',bName:'Học sinh',bComp:'Chương 6',bMis:'Nhiệm vụ',bBoss:'Trùm cuối',bAcc:'Chính xác',bUpd:'Cập nhật',bWeak:'Phần còn yếu',
+  boardT:'Xếp hạng',bName:'Học sinh',bComp:'Chương 6',bMis:'Nhiệm vụ',bBoss:'Trùm cuối',bAcc:'Chính xác',bUpd:'Cập nhật',bWeak:'Phần còn yếu',
   boardTeacher:'Dữ liệu trực tiếp từ học sinh đã mở ứng dụng khi đăng nhập Claude.',boardStudent:'Chỉ giáo viên xem được cả lớp. Đây là dòng dữ liệu bạn đang gửi:',boardOff:'Bảng lớp học cần bạn đăng nhập Claude. Hiện tiến độ chỉ lưu trên trình duyệt này nên giáo viên không xem được từ thiết bị khác.',
   csv:'Tải CSV',copy:'Sao chép CSV',copied:'Đã sao chép',empty:'Chưa có học sinh.',loading:'Đang tải…',
   howT:'Cách chơi',
@@ -624,7 +624,7 @@ function renderCity() {
   const dl = new Date(DEADLINE + 'T23:59:59+07:00'), days = Math.ceil((dl - Date.now()) / 86400000);
   const prog = TAB_KEYS.map(k => { const kk = PACKS[k].group && R.grp && PACKS[R.grp[PACKS[k].group]] ? R.grp[PACKS[k].group] : k; const v = kk === BC.P.key ? pct() : ((R.stats[kk] || {}).pct || 0); return `<span class="${v >= 100 ? 'ok' : ''}">${esc(tx(PACKS[k].groupName || PACKS[k].subject))} ${v}%</span>`; }).join('');
   const dlTxt = L() === 'vi' ? `Hạn hoàn thành cả ${TAB_KEYS.length} môn: <b>04/01/2027</b> · ${days > 0 ? 'còn ' + days + ' ngày' : 'đã hết hạn'}` : `Finish all ${TAB_KEYS.length} subjects by <b>4 January 2027</b> · ${days > 0 ? days + ' days left' : 'deadline passed'}`;
-  $('#v-city .hero').innerHTML = `<h1>${esc(BC.P.brand.name)}</h1><p>${esc(BC.P.slogan || 'Learn. Build Your Future.')}</p><div class="deadline ${days <= 7 ? 'soon' : ''}">⏰ ${dlTxt}<div class="dlprog">${prog}</div></div><div class="subjtabs" role="group" aria-label="Subject">${TAB_KEYS.map(k => `<button data-subj="${k}" aria-pressed="${tabOn(k)}">${gsvg(PACKS[k].icon || 'book', 'sico')}${esc(tx(PACKS[k].groupName || PACKS[k].subject))}</button>`).join('')}</div>`;
+  $('#v-city .hero').innerHTML = `<h1>${esc(BC.P.brand.name)}</h1><p>${esc(BC.P.slogan || 'Learn. Build Your Future.')}</p><div class="deadline ${days <= 7 ? 'soon' : ''}">⏰ ${dlTxt}<div class="dlprog">${prog}</div>${GAS ? `<button class="btn sm gold" data-modal="board" style="margin-top:8px">🏆 ${L() === 'vi' ? 'Xem bảng xếp hạng' : 'See the leaderboard'}</button>` : ''}</div><div class="subjtabs" role="group" aria-label="Subject">${TAB_KEYS.map(k => `<button data-subj="${k}" aria-pressed="${tabOn(k)}">${gsvg(PACKS[k].icon || 'book', 'sico')}${esc(tx(PACKS[k].groupName || PACKS[k].subject))}</button>`).join('')}</div>`;
 }
 
 /* ================= chapter 6 mission street ================= */
@@ -839,10 +839,17 @@ function page1() {
   }
   return h + '</section>';
 }
+function speak(text) {
+  try { const ss = window.speechSynthesis; if (!ss) { toast(L() === 'vi' ? 'Trình duyệt chưa hỗ trợ đọc âm thanh' : 'Audio is not supported in this browser'); return; }
+    ss.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = .85;
+    const vs = ss.getVoices(), vo = vs.find(x => /en-GB/i.test(x.lang)) || vs.find(x => /^en/i.test(x.lang)); if (vo) u.voice = vo; ss.speak(u); } catch (e) {}
+}
+const sayBtn = v => `<button class="say" data-act="say" data-text="${esc(v.say || v.t)}" aria-label="${L() === 'vi' ? 'Nghe phát âm' : 'Listen'}: ${esc(v.t)}">🔊</button>`;
+const ipaH = v => v.ipa ? `<span class="ipa">${esc(v.ipa)}</span>` : '';
 function flashHtml() {
   const v = BC.vocab[TMP.flash], seen = BC.vocab.filter(x => S.fl[x.id]).length;
   return `<div id="flashbox"><div class="flash"><button class="btn ghost sm" data-act="fprev" aria-label="${t('prev')}">←</button>
-   <div class="card3d ${TMP.flip ? 'back' : ''}" data-act="flip" role="button" tabindex="0" aria-live="polite">${TMP.flip ? `<div><div class="d">${bi(esc(v.en), esc(v.vd))}</div><small>${bi(esc(v.ex), esc(v.exv))}</small><small>${esc(v.src || 'Coursebook')}${v.p && v.p !== '–' ? ' p. ' + v.p : ''}</small></div>` : `<div><div class="w">${esc(v.t)}</div>${L() === 'vi' ? `<small>${esc(v.vi)}</small>` : ''}<small>${t('flip')}</small></div>`}</div>
+   <div class="card3d ${TMP.flip ? 'back' : ''}" data-act="flip" role="button" tabindex="0" aria-live="polite">${TMP.flip ? `<div><div class="d">${bi(esc(v.en), esc(v.vd))}</div><small>${bi(esc(v.ex), esc(v.exv))}</small><small>${esc(v.src || 'Coursebook')}${v.p && v.p !== '–' ? ' p. ' + v.p : ''}</small></div>` : `<div><div class="w">${esc(v.t)}</div><div class="ipaRow">${ipaH(v)} ${sayBtn(v)}</div><div class="vimean">${esc(v.vi)}</div><small>${t('flip')}</small></div>`}</div>
    <button class="btn ghost sm" data-act="fnext" aria-label="${t('next')}">→</button></div><div class="fprog">${TMP.flash + 1}/${BC.vocab.length} · ${seen}/${BC.vocab.length} ${t('seen')}</div></div>`;
 }
 const PCOL = ['#C77D63','#E8B85C','#438C83','#5b7fa3','#243B53'];
@@ -889,7 +896,7 @@ function termTable() {
     const m = M[v.id], x = X[v.id];
     const adv = m ? li([m.adv.en], [m.adv.vi]) : x && x.a ? li(x.a.en, x.a.vi) : li();
     const dis = m ? li([m.dis.en], [m.dis.vi]) : x && x.d ? li(x.d.en, x.d.vi) : li();
-    return `<tr><td><b>${esc(v.t)}</b><span class="tr">${esc(v.vi)}</span></td><td>${bi(esc(v.en), esc(v.vd))}</td>${AD ? `<td>${adv}</td><td>${dis}</td>` : ''}<td class="n">${v.p}</td></tr>`;
+    return `<tr><td><b>${esc(v.t)}</b> ${sayBtn(v)}<div>${ipaH(v)}</div><div class="vimean">${esc(v.vi)}</div></td><td>${bi(esc(v.en), esc(v.vd))}</td>${AD ? `<td>${adv}</td><td>${dis}</td>` : ''}<td class="n">${v.p}</td></tr>`;
   }).join('');
   return `<h4 id="p2-termtable">${vi ? 'Bảng thuật ngữ song ngữ' : 'Bilingual key terms table'} (${BC.vocab.length})</h4>
    <p class="muted" style="font-size:14px">${BC.P.termNote ? biO(BC.P.termNote) : bi('Definitions from the Coursebook key-term boxes. Advantages and disadvantages are shown only where the Coursebook gives them (“–” = not given).', 'Định nghĩa lấy từ các ô Key term trong Coursebook. Ưu điểm và nhược điểm chỉ ghi khi Coursebook có nêu (“–” = sách không nêu).')}</p>
@@ -1025,8 +1032,60 @@ function boardTable(rows, key) {
 }
 const boardTabs = key => `<div class="tabs" style="position:static">${PACK_KEYS.map(k => `<button class="${k === key ? 'on' : ''}" data-act="bsub" data-k="${k}">${esc(tx(PACKS[k].subject))}</button>`).join('')}</div>`;
 let boardRows = [];
+/* ---------- class leaderboard (Apps Script / Vercel) ---------- */
+const SUBJ_KEYS = () => TAB_KEYS.map(k => PACKS[k].group && R.grp && PACKS[R.grp[PACKS[k].group]] ? R.grp[PACKS[k].group] : k);
+function agoTxt(iso) {
+  if (!iso) return L() === 'vi' ? 'chưa vào' : 'never';
+  const d = new Date(iso), mins = Math.round((Date.now() - d) / 60000), vi = L() === 'vi';
+  if (mins < 2) return vi ? 'vừa xong' : 'just now';
+  if (mins < 60) return vi ? mins + ' phút trước' : mins + ' min ago';
+  const h = Math.round(mins / 60); if (h < 24) return vi ? h + ' giờ trước' : h + ' h ago';
+  const days = Math.round(h / 24); if (days < 7) return vi ? days + ' ngày trước' : days + ' days ago';
+  return d.toLocaleDateString(vi ? 'vi-VN' : 'en-GB', {day: '2-digit', month: '2-digit'});
+}
+function boardCalc(rows) {
+  const keys = SUBJ_KEYS();
+  const out = rows.map(r => { const st = r.stats || {}; const per = keys.map(k => (st[k] && st[k].pct) || 0);
+    const accs = keys.map(k => st[k] && st[k].acc).filter(v => v !== null && v !== undefined);
+    return Object.assign({}, r, {per, done: Math.round(per.reduce((a, b) => a + b, 0) / keys.length), acc: accs.length ? Math.round(accs.reduce((a, b) => a + b, 0) / accs.length) : null}); });
+  out.sort((a, b) => (b.done - a.done) || ((b.acc ?? -1) - (a.acc ?? -1)) || ((b.xp || 0) - (a.xp || 0)) || a.name.localeCompare(b.name));
+  out.forEach((r, i) => r.rank = i && r.done === out[i - 1].done && r.acc === out[i - 1].acc && (r.xp || 0) === (out[i - 1].xp || 0) ? out[i - 1].rank : i + 1);
+  return out;
+}
+function myAdvice(me) {
+  const keys = SUBJ_KEYS(), vi = L() === 'vi', weak = [], todo = [];
+  keys.forEach((k, i) => { const P = PACKS[k], st = (me.stats || {})[k] || {};
+    (st.weak || []).forEach(id => { const s = (P.subs || []).find(x => x.id === id); if (s) weak.push(`<b>${esc(tx(P.groupName || P.subject))}</b> · ${esc(s.no || '')} ${esc(tx(s))}`); });
+    if (me.per[i] < 100) todo.push({k, p: me.per[i]}); });
+  todo.sort((a, b) => a.p - b.p);
+  const tips = todo.slice(0, 2).map(x => `${vi ? 'Làm tiếp' : 'Continue'} <b>${esc(tx(PACKS[x.k].groupName || PACKS[x.k].subject))}</b> (${x.p}%)`);
+  if (weak.length) tips.push(vi ? 'Vào nhiệm vụ cuối <b>Làm chủ / Ôn câu sai</b> để ôn các phần yếu' : 'Use the last mission (Mastery) to revise your weak sections');
+  if (me.acc !== null && me.acc < 70) tips.push(vi ? 'Đọc lại phần Kiến thức trọng tâm trước khi làm bài để tăng % đúng' : 'Review Key knowledge before practising to raise your accuracy');
+  return {weak, tips};
+}
+async function gasBoard() {
+  const vi = L() === 'vi';
+  openModal(`<h2 id="mtitle">🏆 ${vi ? 'Bảng xếp hạng lớp' : 'Class leaderboard'}</h2><div id="boardbox">${t('loading')}</div>`);
+  try { R.stats[BC.P.key] = subjStats(); if (R.name) await gasPush(); } catch (e) {}
+  let rows;
+  try { rows = await gcall('getBoard'); } catch (e) { $('#boardbox').innerHTML = `<div class="info">${t('sync_err')}</div>`; return; }
+  rows = (rows || []).map(r => r.name === R.name ? Object.assign({}, r, {stats: Object.assign({}, r.stats, R.stats), last: new Date().toISOString(), xp: Math.max(r.xp || 0, SUBJ_KEYS().reduce((a, k) => a + ((R.subj[PACKS[k].store] || {}).xp || 0), 0))}) : r);
+  const B = boardCalc(rows), me = B.find(r => r.name === R.name), n = B.length, keys = SUBJ_KEYS();
+  let mine = '';
+  if (me) { const adv = myAdvice(me);
+    mine = `<div class="mecard"><div class="merank"><b>#${me.rank}</b><span>/ ${n}</span></div>
+     <div class="mestats"><div><b>${me.done}%</b><span>${vi ? 'Hoàn thành' : 'Completed'}</span></div><div><b>${me.acc === null ? '–' : me.acc + '%'}</b><span>${vi ? 'Đúng' : 'Correct'}</span></div><div><b>${agoTxt(me.last)}</b><span>${vi ? 'Lần cuối vào' : 'Last visit'}</span></div></div>
+     <div class="mesubj">${keys.map((k, i) => `<span>${esc(tx(PACKS[k].groupName || PACKS[k].subject))} <b>${me.per[i]}%</b></span>`).join('')}</div>
+     <div class="meadv"><div><h4>⚠️ ${vi ? 'Đang yếu' : 'Weak points'}</h4>${adv.weak.length ? `<ul>${adv.weak.map(w => `<li>${w}</li>`).join('')}</ul>` : `<p class="muted">${vi ? 'Chưa có phần nào yếu – cứ tiếp tục!' : 'No weak sections yet – keep going!'}</p>`}</div>
+      <div><h4>🎯 ${vi ? 'Cần cải thiện' : 'To improve'}</h4>${adv.tips.length ? `<ul>${adv.tips.map(w => `<li>${w}</li>`).join('')}</ul>` : `<p class="muted">${vi ? 'Đã hoàn thành tất cả – tuyệt vời!' : 'All done – excellent!'}</p>`}</div></div></div>`; }
+  else mine = `<div class="info">${vi ? 'Chọn tên của em (biểu tượng tròn góc phải) để xem thứ hạng của mình.' : 'Choose your name (round icon, top right) to see your rank.'}</div>`;
+  const medal = (r, d) => !d ? r : r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : r;
+  $('#boardbox').innerHTML = mine + `<p class="muted" style="margin:10px 0 6px">${vi ? 'Xếp theo % hoàn thành cả 4 môn, rồi % đúng · hạn 04/01/2027' : 'Ranked by completion of all 4 subjects, then accuracy · deadline 4 Jan 2027'}</p>
+   <div class="scroll"><table class="tbl lb"><thead><tr><th>#</th><th>${vi ? 'Tên' : 'Name'}</th><th>${vi ? 'Hoàn thành' : 'Done'}</th><th>${vi ? 'Đúng' : 'Correct'}</th><th>XP</th><th>${vi ? 'Lần cuối' : 'Last visit'}</th></tr></thead><tbody>
+   ${B.map(r => `<tr class="${me && r.name === me.name ? 'me' : ''}"><td class="n">${medal(r.rank, r.done)}</td><td><b>${esc(r.name)}</b></td><td><span class="pbar" style="width:70px"><i style="width:${r.done}%"></i></span> ${r.done}%</td><td class="n">${r.acc === null ? '–' : r.acc + '%'}</td><td class="n">${r.xp || 0}</td><td>${agoTxt(r.last)}</td></tr>`).join('')}</tbody></table></div>`;
+}
 async function boardModal(key) {
-  if (GAS) { key = key || boardKey || BC.P.key; boardKey = key; openModal(`<h2 id="mtitle">${t('boardT')}</h2><div class="info">${L() === 'vi' ? 'Giáo viên xem tiến độ cả lớp và theo dõi hằng tuần trong Google Sheet (tab TongQuan, TheoTuan, NhatKy). Đây là dòng dữ liệu của em:' : 'Your teacher sees the whole class and weekly tracking in the Google Sheet (tabs TongQuan, TheoTuan, NhatKy). This is your row:'}</div>${boardTabs(key)}${R.name ? boardTable([boardRow()], key) : ''}`); return; }
+  if (GAS) { gasBoard(); return; }
   key = key || boardKey || BC.P.key; boardKey = key;
   if (!cloud.db) { openModal(`<h2 id="mtitle">${t('boardT')}</h2><div class="info">${t('boardOff')}</div>${boardTabs(key)}${R.name ? boardTable([boardRow()], key) : ''}`); return; }
   if (!cloud.teacher) { openModal(`<h2 id="mtitle">${t('boardT')}</h2><p>${t('boardStudent')}</p>${boardTabs(key)}${boardTable([boardRow()], key)}<div class="info">${syncMsg()}</div>`); return; }
@@ -1134,6 +1193,7 @@ document.addEventListener('click', e => {
   else if (a === 'mopt') { const i = +el.dataset.i, s = (TMP.sel[key] ||= []); const k = s.indexOf(i); k < 0 ? s.push(i) : s.splice(k, 1); refreshCardSoft(key); }
   else if (a === 'mcheck') { const s = TMP.sel[key] || []; if (!s.length) return; const st = (S.ans[key] ||= {}); const ok = s.length === q.ans.length && q.ans.every(i => s.includes(i)); if (!ok) st.lw = q.ans.filter(i => !s.includes(i)).length + s.filter(i => !q.ans.includes(i)).length; recordSingle(q, key, ok, el); refreshCard(key); }
   else if (a === 'inpchk') checkInput(key, el);
+  else if (a === 'say') { speak(el.dataset.text); }
   else if (a === 'bitog') { R.bi = !R.bi; save(); renderHeader(); $$('.bitog').forEach(b => { b.setAttribute('aria-pressed', !!R.bi); b.textContent = L() === 'vi' ? (R.bi ? 'Song ngữ: Bật' : 'Song ngữ: Tắt') : (R.bi ? 'Bilingual: On' : 'Bilingual: Off'); }); }
   else if (a === 'hint') { const st = (S.ans[key] ||= {}); const i = +el.dataset.i; if (i >= (st.hn || 0)) { st.hn = i + 1; S.hints++; } refreshCardSoft(key, true); }
   else if (a === 'model') { TMP.model[key] = !TMP.model[key]; refreshCardSoft(key); }
