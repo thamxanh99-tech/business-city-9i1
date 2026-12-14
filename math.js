@@ -285,16 +285,19 @@ PACKS.math = {
   ],
   examSkills: {tips: [{en: 'Give probabilities as fractions, decimals or percentages — never as “1 in 6” or “1 : 6”.', vi: 'Viết xác suất dạng phân số, số thập phân hoặc phần trăm — không viết “1 trên 6” hay “1 : 6”.'}, {en: 'When a question says “give your answer to 3 significant figures”, write e.g. 24.3%.', vi: 'Khi đề yêu cầu “làm tròn 3 chữ số có nghĩa”, viết ví dụ 24,3%.'}, {en: 'Show working: write the rule you use, e.g. P(A and B) = P(A) × P(B) = 3/4 × 5/6.', vi: 'Trình bày lời giải: viết quy tắc bạn dùng, vd P(A và B) = P(A) × P(B) = 3/4 × 5/6.'}, {en: 'Questions usually tell you whether an object is unbiased — read carefully.', vi: 'Đề thường nói rõ vật có cân đối hay không — đọc kỹ.'}]},
   acts, Q, figs,
+  practice: [
+    {part: 'A', m: 3, ids: ['m-cb81-1a', 'm-cb81-2a', 'm-cb81-2c', 'm-cb81-3a', 'm-cb81-3b', 'm-cb81-5', 'm-cb81-7a', 'm-cb81-8', 'm-cb81-9d', 'm-cb82-1', 'm-cb82-2iii', 'm-cb82-3', 'm-cb82-5', 'm-cb83-1c', 'm-cb83-2iv', 'm-cb83-3d', 'm-cb83-4e', 'm-pq-1b']},
+    {part: 'B', m: 4, ids: ['m-pb81-1a', 'm-pb81-2a', 'm-pb81-2b', 'm-pb81-3c', 'm-pb81-4', 'm-pb81-8', 'm-pb81-11', 'm-pb82-2', 'm-pb82-3', 'm-pb83-1', 'm-pb83-3', 'm-pb83-4']}],
   missions: [
     {n: 1, kind: 'academy', icon: 'book', anchor: 'p1', en: 'Probability Academy', vi: 'Học viện Xác suất', d: {en: 'Read the bilingual Coursebook content and pass a quick check after each section.', vi: 'Đọc nội dung Coursebook song ngữ và làm bài kiểm tra nhanh sau mỗi phần.'}},
     {n: 2, kind: 'vocab', icon: 'cards', anchor: 'p2-vocab', en: 'Maths Vocabulary', vi: 'Từ vựng Toán', d: {en: 'Flashcards, Vocabulary Market and the definition challenge.', vi: 'Thẻ từ vựng, Chợ từ vựng và thử thách định nghĩa.'}},
-    {n: 3, kind: 'graded', icon: 'clip', anchor: 'p3-a', en: 'Coursebook Practice', vi: 'Luyện tập Coursebook', d: {en: '24 questions from Exercises 8.1–8.3 and the Practice questions.', vi: '24 câu từ Exercise 8.1–8.3 và Practice questions.'}},
-    {n: 4, kind: 'graded', icon: 'calc', anchor: 'p3-b', en: 'Practice Book Challenge', vi: 'Thử thách Practice Book', d: {en: '16 questions from the Extended Practice Book.', vi: '16 câu từ Extended Practice Book.'}},
+    {n: 3, kind: 'graded', icon: 'clip', anchor: 'p3-a', en: 'Coursebook Practice', vi: 'Luyện tập Coursebook', d: {en: '18 Coursebook questions.', vi: '18 câu Coursebook.'}},
+    {n: 4, kind: 'graded', icon: 'calc', anchor: 'p3-b', en: 'Practice Book Challenge', vi: 'Thử thách Practice Book', d: {en: '12 Practice Book questions.', vi: '12 câu Practice Book.'}},
     {n: 5, kind: 'mastery', icon: 'medal', anchor: 'p3-weak', en: 'Probability Mastery', vi: 'Làm chủ Xác suất', d: {en: 'Personal revision built from your mistakes.', vi: 'Ôn tập cá nhân từ những câu bạn làm sai.'}}
   ],
   parts: [
-    {id: 'p3-a', part: 'A', m: 3, en: 'Part A – Coursebook exercises (24 questions)', vi: 'Phần A – Bài tập Coursebook (24 câu)'},
-    {id: 'p3-b', part: 'B', m: 4, en: 'Part B – Extended Practice Book (16 questions)', vi: 'Phần B – Extended Practice Book (16 câu)'}
+    {id: 'p3-a', part: 'A', m: 3, en: 'Part A – Coursebook (18)', vi: 'Phần A – Coursebook (18 câu)'},
+    {id: 'p3-b', part: 'B', m: 4, en: 'Part B – Practice Book (12)', vi: 'Phần B – Practice Book (12 câu)'}
   ],
   ach: ['vocab', 'perfect', 'master']
 };

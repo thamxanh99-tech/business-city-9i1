@@ -267,14 +267,17 @@ PACKS.science = {
   missions: [
     {n: 1, kind: 'academy', icon: 'book', anchor: 'p1', en: 'Particle Academy', vi: 'Học viện Hạt', d: {en: 'Read the bilingual content and pass a quick check after each section.', vi: 'Đọc nội dung song ngữ và làm bài kiểm tra nhanh sau mỗi phần.'}},
     {n: 2, kind: 'vocab', icon: 'cards', anchor: 'p2-vocab', en: 'Science Vocabulary', vi: 'Từ vựng Khoa học', d: {en: 'Flashcards, Vocabulary Market and the definition challenge.', vi: 'Thẻ từ vựng, Chợ từ vựng và thử thách định nghĩa.'}},
-    {n: 3, kind: 'graded', icon: 'flask', anchor: 'p3-a', en: 'Workbook Lab', vi: 'Phòng thí nghiệm Workbook', d: {en: 'All Chemistry Workbook Chapter 1 exercises (31 questions).', vi: 'Toàn bộ bài tập Chemistry Workbook Chương 1 (31 câu).'}},
-    {n: 4, kind: 'graded', icon: 'bulb', anchor: 'p3-b', en: 'Cambridge Challenge', vi: 'Thử thách Cambridge', d: {en: '9 Cambridge-style questions written for this app.', vi: '9 câu kiểu Cambridge do ứng dụng biên soạn.'}},
+    {n: 3, kind: 'graded', icon: 'flask', anchor: 'p3-a', en: 'Workbook Lab', vi: 'Phòng thí nghiệm Workbook', d: {en: '22 Workbook questions.', vi: '22 câu Workbook.'}},
+    {n: 4, kind: 'graded', icon: 'bulb', anchor: 'p3-b', en: 'Cambridge Challenge', vi: 'Thử thách Cambridge', d: {en: '8 Cambridge-style questions.', vi: '8 câu kiểu Cambridge.'}},
     {n: 5, kind: 'mastery', icon: 'medal', anchor: 'p3-weak', en: 'States of Matter Mastery', vi: 'Làm chủ Trạng thái của chất', d: {en: 'Personal revision built from your mistakes.', vi: 'Ôn tập cá nhân từ những câu bạn làm sai.'}}
   ],
   parts: [
-    {id: 'p3-a', part: 'A', m: 3, en: 'Part A – Chemistry Workbook Chapter 1 (31 questions)', vi: 'Phần A – Chemistry Workbook Chương 1 (31 câu)'},
-    {id: 'p3-b', part: 'B', m: 4, flat: true, en: 'Part B – Cambridge-style practice, written for this app (9 questions)', vi: 'Phần B – Luyện tập kiểu Cambridge, biên soạn bổ sung (9 câu)'}
+    {id: 'p3-a', part: 'A', m: 3, en: 'Part A – Workbook (22)', vi: 'Phần A – Workbook (22 câu)'},
+    {id: 'p3-b', part: 'B', m: 4, flat: true, en: 'Part B – Cambridge-style (8)', vi: 'Phần B – Kiểu Cambridge (8 câu)'}
   ],
-  ach: ['vocab', 'analyst', 'perfect', 'master']
+  practice: [
+    {part: 'A', m: 3, ids: ['c-11-1', 'c-11-2', 'c-11-3', 'c-11-4', 'c-11-5a', 'c-11-5b', 'c-11-5c', 'c-11-5d', 'c-12-2', 'c-12-3', 'c-12-6a', 'c-12-6b', 'c-12-6c', 'c-12-6d', 'c-12-7a', 'c-12-7b', 'c-13-1b', 'c-13-2a', 'c-13-3a', 'c-13-3b', 'c-13-3c', 'c-13-4']},
+    {part: 'B', m: 4, ids: ['c-cs-1', 'c-cs-2', 'c-cs-3', 'c-cs-4', 'c-cs-5', 'c-cs-6', 'c-cs-7', 'c-cs-8']}],
+  ach: ['vocab', 'perfect', 'master']
 };
 })();

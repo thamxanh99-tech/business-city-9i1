@@ -212,8 +212,8 @@ const C2 = [
   ['unlike', '<b>Unlike</b> some older people, teenagers understand digital devices.', 0, ['different from', 'similar to'], ['khác với', 'giống với']],
   ['yelling', 'Using capital letters in instant messages means you are <b>yelling</b>.', 1, ['explaining something', 'shouting'], ['giải thích', 'la hét']]];
 C2.forEach(([w, s, a, oe, ov], i) => W9('cb-c2' + 'abcdefgh'[i], 3, 'mcq', a, {act: 'c2', pg: '125–126', qn: 'Activity C2' + 'abcdefgh'[i], sub: 's2', skill: 'K', diff: 1},
- ['Choose the best definition for the word in bold: ' + s, w + ' = ' + oe[a] + '.', ['Read the whole sentence for context.', 'Try each definition in place of the word.', 'Which one keeps the meaning?'], ['A ' + oe[0], 'B ' + oe[1]]],
- ['Chọn định nghĩa đúng nhất cho từ in đậm: ' + s, w + ' = ' + ov[a] + ' (' + oe[a] + ').', ['Đọc cả câu để hiểu ngữ cảnh.', 'Thử thay từng định nghĩa vào chỗ từ đó.', 'Định nghĩa nào giữ nguyên nghĩa câu?'], ['A ' + oe[0] + ' – ' + ov[0], 'B ' + oe[1] + ' – ' + ov[1]]]));
+ ['Choose the best definition for the word in bold: ' + s, w + ' = ' + oe[a] + '.', ['Read the whole sentence for context.', 'Try each definition in place of the word.', 'Which one keeps the meaning?'], [oe[0], oe[1]]],
+ ['Chọn định nghĩa đúng nhất cho từ in đậm: ' + s, w + ' = ' + ov[a] + ' (' + oe[a] + ').', ['Đọc cả câu để hiểu ngữ cảnh.', 'Thử thay từng định nghĩa vào chỗ từ đó.', 'Định nghĩa nào giữ nguyên nghĩa câu?'], [oe[0] + ' – ' + ov[0], oe[1] + ' – ' + ov[1]]]));
 W9('cb-c4', 3, 'match', [4, 0, 2, 3, 5, 1], {act: 't91', pg: '126–127', qn: 'Activity C4', sub: 's2', skill: 'An', diff: 2,
   rows: {en: ['Paragraph 1', 'Paragraph 2', 'Paragraph 3', 'Paragraph 4', 'Paragraph 5', 'Paragraph 6'], vi: ['Đoạn 1', 'Đoạn 2', 'Đoạn 3', 'Đoạn 4', 'Đoạn 5', 'Đoạn 6']},
   choices: {en: ['Gen Z starts to work', 'Using Gen Z’s knowledge', 'One language for everything', 'Online is face-to-face', 'The generation gap', 'The power of emojis'], vi: ['Gen Z bắt đầu đi làm', 'Tận dụng hiểu biết của Gen Z', 'Một ngôn ngữ cho mọi việc', 'Trực tuyến cũng là trực tiếp', 'Khoảng cách thế hệ', 'Sức mạnh của emoji']}},
@@ -331,6 +331,25 @@ W9('wb-w4', 4, 'mcq', 3, {act: 'ww', pg: '93', qn: 'Skills focus: Writing Q4–5
  ['You are writing a report about a speaker’s visit on internet security. A student commented: “Arriving on time would improve the whole experience.” In which section of your report should you use this idea?', 'It is a suggestion for next time, so it belongs in the conclusion / recommendations.', ['Is it a fact about the visit or an idea for improvement?', '“would improve” = a suggestion.', 'Last section.'], ['Title', 'Introduction', 'What we learnt', 'Recommendations']],
  ['Bạn viết báo cáo về buổi nói chuyện về an toàn internet. Một bạn nhận xét: “Arriving on time would improve the whole experience.” Ý này nên đặt ở phần nào của báo cáo?', 'Đây là đề xuất cho lần sau, nên thuộc phần kết luận / đề xuất.', ['Đó là sự thật về buổi nói chuyện hay ý cải thiện?', '“would improve” = đề xuất.', 'Phần cuối.'], ['Tiêu đề', 'Mở bài', 'Những điều đã học', 'Đề xuất (Recommendations)']]);
 
+/* ---------- extra vocabulary & grammar (written for this app) ---------- */
+const XV = [
+  ['xv1', 'A group of people who work somewhere is the ______.', 'Nhóm người làm việc ở một nơi gọi là ______.', ['workforce', 'community', 'perception', 'generation'], 0, 'workforce = lực lượng lao động (Text 9.1 glossary).'],
+  ['xv2', 'Emojis and gestures are ______ ways of communicating – they do not use words.', 'Emoji và cử chỉ là cách giao tiếp ______ – không dùng lời nói.', ['optional', 'non-verbal', 'appropriate', 'formal'], 1, 'non-verbal = phi ngôn ngữ, không dùng lời nói.'],
+  ['xv3', 'The ______ meaning of an emoji is not always obvious.', 'Ý nghĩa ______ của emoji không phải lúc nào cũng rõ ràng.', ['underlying', 'banned', 'social', 'accurate'], 0, 'underlying = ẩn sâu, không hiển nhiên.'],
+  ['xv4', 'People who know a lot about modern technology are ______.', 'Người hiểu biết nhiều về công nghệ hiện đại là người ______.', ['multi-task', 'yelling', 'tech-savvy', 'unlike'], 2, 'tech-savvy = rành công nghệ.']];
+XV.forEach(([id, en, vi, o, a, ex]) => W9(id, 3, 'mcq', a, {act: 'xv', pg: '125–127', qn: 'Unit 9 words', sub: 's2', skill: 'K', diff: 1, src: 'App-written'},
+  ['Choose the correct word: ' + en, ex, ['Read the whole sentence.', 'Think about the word list in Key knowledge.', 'Only one word fits the meaning.'], o],
+  ['Chọn từ đúng: ' + vi, ex, ['Đọc cả câu.', 'Nhớ lại danh sách từ trong phần Kiến thức trọng tâm.', 'Chỉ một từ hợp nghĩa.'], o]));
+const XG = [
+  ['xg1', 'The first text message ______ by Neil Papworth in 1992.', 1, ['sent', 'was sent', 'has sent', 'was send'], 'Passive past simple: was + past participle (sent).', 'Bị động quá khứ đơn: was + quá khứ phân từ (sent).'],
+  ['xg2', 'WhatsApp ______ in 2009.', 3, ['launched by', 'is launched', 'were launched', 'was launched'], 'Passive past simple with a singular subject: was launched.', 'Bị động quá khứ đơn, chủ ngữ số ít: was launched.'],
+  ['xg3', 'She ______ that she would be late for the meeting.', 0, ['said', 'told', 'asked', 'talked'], '“say” is not followed by a person object: She said that…', '“say” không đi với tân ngữ chỉ người: She said that…'],
+  ['xg4', 'The teacher asked us ______ our reports by Friday.', 2, ['finish', 'finishing', 'to finish', 'that finish'], 'ask + object + to-infinitive (pattern C).', 'ask + tân ngữ + to + động từ (mẫu C).'],
+  ['xg5', 'Our teacher suggested ______ a video call with our grandparents.', 1, ['us to have', 'that we have', 'to us have', 'we to have'], 'suggest + that-clause (pattern A): suggested that we have…', 'suggest + mệnh đề that (mẫu A): suggested that we have…']];
+XG.forEach(([id, en, a, o, ee, ev]) => W9(id, 4, 'mcq', a, {act: 'xg', pg: '125, 129', qn: 'Unit 9 grammar', sub: id < 'xg3' ? 's1' : 's3', skill: 'App', diff: 1, src: 'App-written'},
+  ['Choose the correct answer: ' + en, ee, ['Is it passive or a reporting verb?', 'Check the pattern after the verb.', 'Look at the Language focus box.'], o],
+  ['Chọn đáp án đúng: ' + en, ev, ['Câu bị động hay động từ tường thuật?', 'Kiểm tra mẫu sau động từ.', 'Xem lại khung Language focus.'], o]));
+
 U9.qc('qc-s1', 's1', 1, ['“The first email was sent in 1965.” This sentence is…', ['active', 'passive', 'present perfect', 'reported speech'], 'was + sent (past participle) = past simple passive.', ['Look for be + past participle.', 'Who sent it? We don’t know.', 'Passive.']], ['“The first email was sent in 1965.” Câu này ở…', ['thể chủ động', 'thể bị động', 'hiện tại hoàn thành', 'câu tường thuật'], 'was + sent (quá khứ phân từ) = quá khứ đơn bị động.', ['Tìm be + quá khứ phân từ.', 'Ai gửi? Không rõ.', 'Bị động.']]);
 U9.qc('qc-s2', 's2', 2, ['A person who is “tech-savvy”…', ['is afraid of technology', 'repairs computers for a living', 'knows a lot about modern technology', 'was born before 2000'], 'tech-savvy = having a lot of knowledge about modern technology.', ['savvy = knowledgeable.', 'Gen Z is described this way.', 'Good with technology.']], ['Người “tech-savvy”…', ['sợ công nghệ', 'sửa máy tính kiếm sống', 'hiểu biết nhiều về công nghệ hiện đại', 'sinh trước năm 2000'], 'tech-savvy = am hiểu công nghệ hiện đại.', ['savvy = hiểu biết.', 'Gen Z được mô tả như vậy.', 'Giỏi công nghệ.']]);
 U9.qc('qc-s3', 's3', 0, ['Which reporting verb is followed by a to-infinitive?', ['promise', 'explain', 'mention', 'admit'], 'promise to do something. explain/mention/admit are followed by a that-clause.', ['Pattern C.', '“She ___ to correct the mistake.”', 'promise.']], ['Động từ tường thuật nào đi với to + động từ?', ['promise', 'explain', 'mention', 'admit'], 'promise to do something. explain/mention/admit đi với mệnh đề that.', ['Mẫu C.', '“She ___ to correct the mistake.”', 'promise.']]);
@@ -349,7 +368,9 @@ const acts9 = {
   wr: {src: 'Coursebook', pg: '130–135', label: 'Writing: Reports', sub: 's4', en: '', vi: '', q: ['e9-cb-d1', 'e9-cb-d3', 'e9-cb-d4a', 'e9-cb-d4b', 'e9-cb-d4c', 'e9-cb-ex', 'e9-cb-w1', 'e9-cb-w2']},
   wv9: {src: 'Workbook', pg: '88', label: 'Vocabulary focus: Communication', sub: 's1', en: '', vi: '', q: ['e9-wb-v1', 'e9-wb-v2']},
   wg9: {src: 'Workbook', pg: '90–92', label: 'Language focus: Reporting verbs', sub: 's3', en: '', vi: '', q: ['e9-wb-g2', 'e9-wb-g31', 'e9-wb-g32', 'e9-wb-g33', 'e9-wb-g34', 'e9-wb-g5']},
-  ww: {src: 'Workbook', pg: '92–96', label: 'Skills focus: Writing reports', sub: 's4', en: '', vi: '', q: ['e9-wb-w1', 'e9-wb-w2', 'e9-wb-w3', 'e9-wb-w4', 'e9-wb-es']}
+  ww: {src: 'Workbook', pg: '92–96', label: 'Skills focus: Writing reports', sub: 's4', en: '', vi: '', q: ['e9-wb-w1', 'e9-wb-w2', 'e9-wb-w3', 'e9-wb-w4', 'e9-wb-es']},
+  xv: {src: 'App-written', pg: '125–127', label: 'More Unit 9 words', sub: 's2', en: '', vi: '', q: XV.map(x => 'e9-' + x[0])},
+  xg: {src: 'App-written', pg: '125, 129', label: 'More grammar practice', sub: 's3', en: '', vi: '', q: XG.map(x => 'e9-' + x[0])}
 };
 
 /* ---------- shared pack fields ---------- */
@@ -547,10 +568,15 @@ PACKS.english9 = Object.assign({}, COMMON, {
   missions: [
     {n: 1, kind: 'academy', icon: 'book', anchor: 'p1', en: 'Communication Academy', vi: 'Học viện Giao tiếp', d: {en: 'Read the bilingual unit content and pass a quick check after each section.', vi: 'Đọc nội dung song ngữ và làm bài kiểm tra nhanh sau mỗi phần.'}},
     {n: 2, kind: 'vocab', icon: 'cards', anchor: 'p2-vocab', en: 'Communication Vocabulary', vi: 'Từ vựng Giao tiếp', d: {en: 'Flashcards, Vocabulary Market and the definition challenge – revise for the coursework vocabulary test.', vi: 'Thẻ từ vựng, Chợ từ vựng và thử thách định nghĩa – ôn cho bài kiểm tra coursework từ vựng.'}},
-    {n: 3, kind: 'graded', icon: 'clip', anchor: 'p3-a', en: 'Coursebook Practice', vi: 'Luyện tập Coursebook', d: {en: `${count(U9.Q, 'A')} questions from the Coursebook, including two report-writing tasks.`, vi: `${count(U9.Q, 'A')} câu từ Coursebook, gồm hai bài viết báo cáo.`}},
-    {n: 4, kind: 'graded', icon: 'exam', anchor: 'p3-b', en: 'Workbook Challenge', vi: 'Thử thách Workbook', d: {en: `${count(U9.Q, 'B')} questions from the Workbook (pp. 88–96).`, vi: `${count(U9.Q, 'B')} câu từ Workbook (tr. 88–96).`}},
-    {n: 5, kind: 'mastery', icon: 'medal', anchor: 'p3-weak', en: 'Unit 9 Mastery', vi: 'Làm chủ Unit 9', d: {en: 'Personal revision built from your mistakes.', vi: 'Ôn tập cá nhân từ những câu bạn làm sai.'}}
+    {n: 3, kind: 'graded', icon: 'cards', anchor: 'p3-a', en: 'Vocabulary Practice', vi: 'Luyện từ vựng', d: {en: '15 vocabulary questions.', vi: '15 câu từ vựng.'}},
+    {n: 4, kind: 'graded', icon: 'exam', anchor: 'p3-b', en: 'Grammar Practice', vi: 'Luyện ngữ pháp', d: {en: '15 grammar questions: passive and reporting verbs.', vi: '15 câu ngữ pháp: bị động và động từ tường thuật.'}},
+    {n: 5, kind: 'mastery', icon: 'medal', anchor: 'p3-weak', en: 'Unit 9 Mastery', vi: 'Làm chủ Unit 9', d: {en: 'Revise your mistakes.', vi: 'Ôn lại câu làm sai.'}}
   ],
-  parts: partsOf(count(U9.Q, 'A'), count(U9.Q, 'B'))
+  practice: [
+    {part: 'A', m: 3, ids: ['e9-cb-c2a', 'e9-cb-c2b', 'e9-cb-c2c', 'e9-cb-c2d', 'e9-cb-c2e', 'e9-cb-c2f', 'e9-cb-c2g', 'e9-cb-c2h', 'e9-wb-v1', 'e9-wb-v2', 'e9-wb-w2', 'e9-xv1', 'e9-xv2', 'e9-xv3', 'e9-xv4']},
+    {part: 'B', m: 4, ids: ['e9-cb-b6', 'e9-cb-b6b', 'e9-xg1', 'e9-xg2', 'e9-cb-lf', 'e9-cb-lf2', 'e9-wb-g2', 'e9-wb-g31', 'e9-wb-g32', 'e9-wb-g33', 'e9-wb-g34', 'e9-wb-g5', 'e9-xg3', 'e9-xg4', 'e9-xg5']}],
+  parts: [
+    {id: 'p3-a', part: 'A', m: 3, en: 'Part A – Vocabulary (15)', vi: 'Phần A – Từ vựng (15 câu)'},
+    {id: 'p3-b', part: 'B', m: 4, en: 'Part B – Grammar (15)', vi: 'Phần B – Ngữ pháp (15 câu)'}]
 });
 })();

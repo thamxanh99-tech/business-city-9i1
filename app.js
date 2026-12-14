@@ -120,11 +120,14 @@ function activate(key) {
   const P = PACKS[key] || PACKS.business; R.cur = P.key;
   if (P.group) { R.grp = R.grp || {}; R.grp[P.group] = P.key; }
   for (const k of ['chapters','sections','vocab','subs','methods','concepts','confusions','examSkills','mistakes','acts','Q','ceo','summary','cases','xadv','figs','c6']) BC[k] = P[k];
-  QBY = Object.fromEntries(BC.Q.map(q => [q.id, q])); SUB = Object.fromEntries(BC.subs.map(x => [x.id, x])); VOC = Object.fromEntries(BC.vocab.map(v => [v.id, v]));
+  if (P.practice) { const map = {}; P.practice.forEach(g => g.ids.forEach(id => map[id] = {part: g.part, m: g.m}));
+    BC.Q = P.Q.filter(q => ['Q', 'V', 'R'].includes(q.part) || map[q.id]).map(q => map[q.id] ? Object.assign({}, q, map[q.id]) : q); }
+  QBY = Object.fromEntries(BC.Q.map(q => [q.id, q])); QALL = Object.fromEntries(P.Q.map(q => [q.id, q])); SUB = Object.fromEntries(BC.subs.map(x => [x.id, x])); VOC = Object.fromEntries(BC.vocab.map(v => [v.id, v]));
   MIS = P.missions; BC.P = P;
   S = R.subj[P.store] = Object.assign(fresh(), R.subj[P.store] || {});
   TMP.mround = null; TMP.flash = 0; TMP.flip = false;
 }
+let QALL = {};
 const TMP = {sel:{}, model:{}, flash:0, flip:false, mk:null, mround:null, sortSel:{}, ceoIdx:0};
 const L = () => R.lang;
 const mt = n => tx(MIS[n - 1]);
@@ -399,7 +402,7 @@ const gsvg = (k, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidd
 /* ================= header ================= */
 function renderHeader() {
   document.documentElement.lang = L();
-  $('.brand b').textContent = BC.P.brand.name; $('.brand small').textContent = BC.P.brand.sub; document.title = BC.P.brand.name + ' – Cambridge IGCSE'; document.body.dataset.theme = THEME();
+  $('.brand b').textContent = BC.P.brand.name; $('.brand small').textContent = BC.P.brand.sub; document.title = BC.P.brand.name + ' – Cambridge IGCSE'; document.body.dataset.theme = THEME(); document.body.classList.toggle('mono', !R.bi);
   $$('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
   $$('.lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === L()));
   $('#avatar').textContent = (R.name || '?').trim().charAt(0).toUpperCase() || '?';
@@ -616,7 +619,7 @@ function renderCity() {
   s += `<div class="dock"><div><b>${chL()}: ${esc(tx(c6))}</b><div class="row"><span class="pbar" style="width:110px"><i style="width:${p}%"></i></span> ${p}% · ${mdoneN()}/${MIS.length} ${t('tasks')}</div></div>
     <button class="btn gold" data-go="chapter-6">${p > 0 ? t('cont') : t('start')}</button>
     ${others.map(c => { const q = (R.stats[c.pack] || {}).pct || 0; return `<div class="dock2"><b>${esc(tx(PACKS[c.pack].c6.label))}: ${esc(tx(c))}</b> <span class="muted">${q}%</span> <button class="btn sm ghost" data-ch="${BC.chapters.indexOf(c)}">${L() === 'vi' ? 'Chuyển sang' : 'Switch'} →</button></div>`; }).join('')}</div>
-    <p class="note">${tx(BC.P.mapNote)}</p>`;
+`;
   $('#citymap').innerHTML = s;
   const dl = new Date(DEADLINE + 'T23:59:59+07:00'), days = Math.ceil((dl - Date.now()) / 86400000);
   const prog = TAB_KEYS.map(k => { const kk = PACKS[k].group && R.grp && PACKS[R.grp[PACKS[k].group]] ? R.grp[PACKS[k].group] : k; const v = kk === BC.P.key ? pct() : ((R.stats[kk] || {}).pct || 0); return `<span class="${v >= 100 ? 'ok' : ''}">${esc(tx(PACKS[k].groupName || PACKS[k].subject))} ${v}%</span>`; }).join('');
@@ -674,7 +677,7 @@ function renderCh6() {
     return `<li class="${st.done ? 'done' : st.unlocked ? '' : 'lock'}">${gsvg(st.unlocked || st.done ? m.icon : 'lock', 'mico')}<div><b>${m.n}. ${esc(mt(m.n))}</b><br><small class="muted">${esc(tx(m.d))}</small></div><span class="st">${lbl}</span></li>`; }).join('');
   $('#v-ch6').innerHTML = `
    <div class="ch6head"><button class="btn ghost sm" data-go="city">← ${t('back')}</button></div>
-   <div class="ch6head">${ring(p)}<div class="grow"><h1>${chL()}: ${esc(tx(BC.c6.title))}</h1><div class="muted" style="font-weight:700">${BC.c6.pages} · ${mdoneN()}/${MIS.length} ${t('tasks')}</div></div>
+   <div class="ch6head">${ring(p)}<div class="grow"><h1>${chL()}: ${esc(tx(BC.c6.title))}</h1><div class="muted" style="font-weight:700">${mdoneN()}/${MIS.length} ${t('tasks')}</div></div>
     <button class="btn gold" data-mis="${nm.n}">${p ? t('cont') : t('start')} → ${esc(mt(nm.n))}</button></div>
    <div class="mgrid"><div class="street">${s}</div>
     <div><div class="mcard"><h3>${t('missions')}</h3><ul class="mlist">${list}</ul></div>
@@ -684,18 +687,17 @@ function renderCh6() {
 /* ================= learning page ================= */
 function chipSrc(q) {
   const qq = qt(q);
-  if (q.src === 'Coursebook') return `<span class="chip cb">${t('src_cb')} ${t('p')} ${esc(q.pg)}${q.qn ? ' · ' + esc(q.qn) : ''}</span>`;
-  if (q.src === 'Workbook') return `<span class="chip wb">${t('src_wb')} ${t('p')} ${esc(q.pg)}${q.qn ? ' · ' + esc(q.qn) : ''}</span>`;
-  if (q.src && q.src !== 'App-written') return `<span class="chip wb">${esc(q.src)} ${t('p')} ${esc(q.pg)}${q.qn ? ' · ' + esc(q.qn) : ''}</span>`;
+  if (q.src === 'Coursebook') return `<span class="chip cb">${t('src_cb')} ${t('p')} ${esc(q.pg)}</span>`;
+  if (q.src === 'Workbook') return `<span class="chip wb">${t('src_wb')} ${t('p')} ${esc(q.pg)}</span>`;
+  if (q.src && q.src !== 'App-written') return `<span class="chip wb">${esc(q.src)} ${t('p')} ${esc(q.pg)}</span>`;
   return `<span class="chip app">${t('src_app')}</span>`;
 }
 function metaChips(q) {
-  const s = SUB[q.sub];
-  return `<div class="meta">${chipSrc(q)}<span class="chip">${sn(s.id)} ${esc(tx(s))}</span><span class="chip">${T[L()].skill[q.skill] || ''}</span><span class="chip">${T[L()].diff[q.diff] || ''}</span>${q.marks ? `<span class="chip">${q.marks} ${t('marks')}</span>` : ''}</div>`;
+  return `<div class="meta">${chipSrc(q)}${q.marks ? `<span class="chip">${q.marks} ${t('marks')}</span>` : ''}</div>`;
 }
 function hintsHtml(q, key) {
   const n = S.ans[key]?.hn || 0, H = qt(q).h || [];
-  return `<div class="hints">${[0,1,2].map(i => `<button class="btn ghost sm" data-act="hint" data-k="${key}" data-i="${i}" ${i > n ? 'disabled' : ''} ${i < n ? 'aria-pressed="true"' : ''}>${t('hint')} ${i + 1}</button>`).join('')}</div>${H.slice(0, n).map((h, i) => `<div class="hint"><b>${t('hint')} ${i + 1}:</b> ${h}</div>`).join('')}`;
+  return `<div class="hints">${n < H.length ? `<button class="btn ghost sm" data-act="hint" data-k="${key}" data-i="${n}">💡 ${t('hint')}${n ? ' ' + (n + 1) : ''}</button>` : ''}</div>${H.slice(0, n).map((h, i) => `<div class="hint"><b>${t('hint')} ${i + 1}:</b> ${h}</div>`).join('')}`;
 }
 function caseBox(q, open) { const a = BC.acts[q.act]; if (!a || !tx(a)) return ''; return `<details class="ans" ${open ? 'open' : ''}><summary>${t('caseLbl')}: ${esc(a.label)}${a.title ? ' – ' + esc(a.title) : ''}</summary><div>${biO(a)}</div></details>`; }
 function qCard(q, ctx = '') {
@@ -800,14 +802,14 @@ function ansSummary(q) {
   return '';
 }
 function actBox(id) {
-  const a = BC.acts[id]; const qs = a.q.map(i => QBY[i]);
+  const a = BC.acts[id]; const qs = a.q.map(i => QBY[i] || QALL[i]).filter(Boolean); const firstP = qs.find(q => QBY[q.id]);
   let extra = '';
   if (a.table) extra = `<div class="scroll"><table class="tbl">${a.table.map((r, i) => `<tr>${r.map(c => i ? `<td class="${/^[\d$–,.]/.test(c) ? 'n' : ''}">${esc(c)}</td>` : `<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table></div>`;
   if (a.graph) extra = `<div class="graph2"><svg viewBox="0 0 160 120"><path d="M25 10v90h125" fill="none" stroke="#243B53" stroke-width="2"/><path d="M25 55h120" stroke="#438C83" stroke-width="3"/><text x="30" y="50" font-size="10" fill="#243B53">$200</text><text x="85" y="114" font-size="9" text-anchor="middle">Output per week</text><text x="85" y="9" font-size="10" text-anchor="middle" font-weight="700">Company A</text></svg><svg viewBox="0 0 160 120"><path d="M25 10v90h125" fill="none" stroke="#243B53" stroke-width="2"/><path d="M25 100L145 20" stroke="#C77D63" stroke-width="3"/><text x="85" y="114" font-size="9" text-anchor="middle">Output per week</text><text x="85" y="9" font-size="10" text-anchor="middle" font-weight="700">Company B</text></svg></div>`;
   return `<div class="act" id="act-${id}"><header><b>${esc(a.label)}${a.title ? ' – ' + esc(a.title) : ''}</b><span class="chip ${a.src === 'Workbook' ? 'wb' : 'cb'}">${a.src} ${t('p')} ${a.pg}</span></header>
    ${tx(a) ? `<p>${biO(a)}</p>` : ''}${extra}
    <ol>${qs.map(q => `<li>${qt(q).q || ''}${q.marks ? ` <span class="muted">[${q.marks}]</span>` : ''}<details class="ans"><summary>${t('ansExp')}</summary><div>${ansSummary(q)}</div></details></li>`).join('')}</ol>
-   ${id !== 'explore' ? `<button class="btn ghost sm" data-jump="q-${qs[0].id}">${t('practise')} →</button>` : ''}</div>`;
+   ${id !== 'explore' && firstP ? `<button class="btn ghost sm" data-jump="q-${firstP.id}">${t('practise')} →</button>` : ''}</div>`;
 }
 function methodsHtml() {
   return `<div class="methods">${BC.methods.map(m => { const v = VOC[m.id]; return `<div class="method"><h4>${L() === 'vi' ? v.vi + ' (' + v.t + ')' : v.t} <span class="chip">${tx(m.who)}</span></h4><div class="pc"><div><b style="color:var(--ok)">+</b> ${biO(m.adv)}</div><div><b style="color:var(--bad)">−</b> ${biO(m.dis)}</div>${m.calc ? `<div><b>${L() === 'vi' ? 'Ví dụ' : 'Example'}:</b> ${tx(m.calc)}</div>` : ''}</div></div>`; }).join('')}</div>`;
@@ -896,14 +898,12 @@ function termTable() {
 function summaryHtml() {
   const S2 = BC.summary; if (!S2) return '';
   const vi = L() === 'vi';
-  return `<section class="sub" id="p2-summary"><h3>${vi ? 'Bảng tóm tắt nội dung chính' : 'Key content summary table'}</h3>
-   <div class="scroll"><table class="tbl ttbl stack"><thead><tr><th>${vi ? 'Nội dung' : 'Topic'}</th><th>${vi ? 'Ý chính' : 'Key points'}</th><th>${vi ? 'Công thức / ví dụ' : 'Formula / example'}</th><th>${vi ? 'Tr.' : 'p.'}</th></tr></thead><tbody>
-   ${S2.map(r => `<tr><td><b>${esc(r.t.en)}</b><span class="tr">${esc(r.t.vi)}</span></td><td><ul class="tl">${r.pts.en.map((x, i) => `<li>${bi(x, r.pts.vi[i])}</li>`).join('')}</ul></td><td>${r.f ? biO(r.f) : '–'}</td><td class="n">${esc(r.p || '')}</td></tr>`).join('')}
-   </tbody></table></div></section>`;
+  return `<section class="sub" id="p2-summary"><h3>${vi ? 'Tóm tắt nội dung chính' : 'Key content summary'}</h3>
+   <div class="sumgrid">${S2.map(r => `<div class="sumcard"><h4>${biO(r.t)}</h4><ul>${r.pts.en.map((x, i) => `<li>${bi(x, r.pts.vi[i])}</li>`).join('')}</ul>${r.f ? `<div class="sumf">${biO(r.f)}</div>` : ''}</div>`).join('')}</div></section>`;
 }
 function page2() {
   const vi = L() === 'vi', vm = mk('vocab');
-  let h = `<section class="page" id="p2"><h2><span class="pnum">2</span>${t('p2')}</h2>
+  let h = `<section class="page" id="p2"><h2><span class="pnum">2</span>${t('p2')}<button class="btn ghost sm bitog" data-act="bitog" aria-pressed="${!!R.bi}">${L() === 'vi' ? (R.bi ? 'Song ngữ: Bật' : 'Song ngữ: Tắt') : (R.bi ? 'Bilingual: On' : 'Bilingual: Off')}</button></h2>
    <section class="sub" id="p2-vocab"><h3>${t('vocab')}</h3>${vm ? mstatHtml(vm.n) : ''}
     ${flashHtml()}<h4>${t('market')}</h4>${marketHtml()}${vm && qOf(vm.n).length ? `<h4>${t('defch')}</h4>${qOf(vm.n).map(q => qCard(q)).join('')}` : ''}
     ${termTable()}</section>${summaryHtml()}`;
@@ -970,8 +970,8 @@ function page3() {
     const loose = BC.Q.filter(q => q.part === part && !q.act);
     return acts.map(a => { const A = BC.acts[a]; const qs = BC.Q.filter(q => q.part === part && q.act === a && !(cm && q.m === cm.n));
       if (!qs.length) return ''; return `<div class="act" id="pa-${a}"><header><b>${esc(A.label)}${A.title ? ' – ' + esc(A.title) : ''}</b><span class="chip ${A.src === 'Coursebook' ? 'cb' : 'wb'}">${A.src} ${t('p')} ${A.pg}</span></header>${tx(A) && A.q.length > 1 ? `<details class="ans" open><summary>${t('caseLbl')}</summary><div>${biO(A)}</div></details>` : ''}${A.table ? actTable(A) : ''}${qs.map(q => qCard(q)).join('')}</div>`; }).join('') + loose.map(q => qCard(q)).join(''); };
-  let h = `<section class="page" id="p3"><h2><span class="pnum">3</span>${t('p3')}</h2>
-   <div class="info">${BC.P.practiceNote ? biO(BC.P.practiceNote) : (vi ? 'Nhãn nguồn trên mỗi câu cho biết câu hỏi lấy từ <b>Coursebook</b>, <b>Workbook</b> hay <b>biên soạn bổ sung</b> cho ứng dụng. Đáp án mẫu và thang điểm do ứng dụng biên soạn vì sách không in đáp án.' : 'The source label on every question shows whether it comes from the <b>Coursebook</b>, the <b>Workbook</b>, or was <b>written for this app</b>. Model answers and mark schemes are written for this app, as the books do not print answers.')}</div>`;
+  let h = `<section class="page" id="p3"><h2><span class="pnum">3</span>${t('p3')}<button class="btn ghost sm bitog" data-act="bitog" aria-pressed="${!!R.bi}">${L() === 'vi' ? (R.bi ? 'Song ngữ: Bật' : 'Song ngữ: Tắt') : (R.bi ? 'Bilingual: On' : 'Bilingual: Off')}</button></h2>
+`;
   for (const p of BC.P.parts) h += `<div class="part" id="${p.id}"><h3>${tx(p)}</h3>${p.nostat ? '' : mstatHtml(p.m)}${p.flat ? BC.Q.filter(q => q.part === p.part).map(q => qCard(q)).join('') : group(p.part)}</div>`;
   if (cm) h += `<div class="part" id="p3-case"><h3>${t('partCase')}</h3>${mstatHtml(cm.n)}${ceoHtml()}<h4 style="margin-top:16px">${vi ? 'Phân tích tình huống (tự đánh giá ít nhất 3 câu)' : 'Case-study analysis (self-assess at least 3)'}</h4>${qOf(cm.n).filter(q => !q.game).map(q => caseBox(q, false) + qCard(q)).join('')}</div>`;
   const bm = mk('boss');
@@ -1134,6 +1134,7 @@ document.addEventListener('click', e => {
   else if (a === 'mopt') { const i = +el.dataset.i, s = (TMP.sel[key] ||= []); const k = s.indexOf(i); k < 0 ? s.push(i) : s.splice(k, 1); refreshCardSoft(key); }
   else if (a === 'mcheck') { const s = TMP.sel[key] || []; if (!s.length) return; const st = (S.ans[key] ||= {}); const ok = s.length === q.ans.length && q.ans.every(i => s.includes(i)); if (!ok) st.lw = q.ans.filter(i => !s.includes(i)).length + s.filter(i => !q.ans.includes(i)).length; recordSingle(q, key, ok, el); refreshCard(key); }
   else if (a === 'inpchk') checkInput(key, el);
+  else if (a === 'bitog') { R.bi = !R.bi; save(); renderHeader(); $$('.bitog').forEach(b => { b.setAttribute('aria-pressed', !!R.bi); b.textContent = L() === 'vi' ? (R.bi ? 'Song ngữ: Bật' : 'Song ngữ: Tắt') : (R.bi ? 'Bilingual: On' : 'Bilingual: Off'); }); }
   else if (a === 'hint') { const st = (S.ans[key] ||= {}); const i = +el.dataset.i; if (i >= (st.hn || 0)) { st.hn = i + 1; S.hints++; } refreshCardSoft(key, true); }
   else if (a === 'model') { TMP.model[key] = !TMP.model[key]; refreshCardSoft(key); }
   else if (a === 'selfsave') { const st = (S.ans[key] ||= {}); if (!st.done) pend('self'); st.done = true; const H = hist(qid); if (!H.x) { H.x = 1; addXP(5, el); } refreshCard(key); }

@@ -12,18 +12,21 @@ PACKS.business = {
   concepts: BC.concepts, confusions: BC.confusions, examSkills: BC.examSkills, mistakes: BC.mistakes,
   acts: BC.acts, Q: BC.Q, ceo: BC.ceo, store: 'business', cloudDoc: 'c6',
   missions: [
-    {n:1, kind:'academy', icon:'book', anchor:'p1', en:'Business Academy', vi:'Học viện Kinh doanh', d:{en:'Read the Coursebook content and pass a quick check after each section.', vi:'Đọc nội dung Coursebook và làm bài kiểm tra nhanh sau mỗi phần.'}},
-    {n:2, kind:'vocab', icon:'cards', anchor:'p2-vocab', en:'Business Vocabulary', vi:'Từ vựng Kinh doanh', d:{en:'Flashcards, Vocabulary Market and the definition challenge.', vi:'Thẻ từ vựng, Chợ từ vựng và thử thách định nghĩa.'}},
-    {n:3, kind:'graded', icon:'bulb', anchor:'p3-c', en:'Knowledge Challenge', vi:'Thử thách Kiến thức', d:{en:'Spot the difference between easily confused ideas; Business Sorting.', vi:'Phân biệt các khái niệm dễ nhầm; trò Phân loại.'}},
-    {n:4, kind:'graded', icon:'clip', anchor:'p3-a', en:'Business Practice', vi:'Luyện tập Kinh doanh', d:{en:'Coursebook and Workbook exercises with answers.', vi:'Bài tập Coursebook và Workbook kèm đáp án.'}},
-    {n:5, kind:'case', icon:'case', anchor:'p3-case', en:'Case Study Challenge', vi:'Thử thách Tình huống', d:{en:'CEO Decision game and case-study analysis.', vi:'Trò chơi Quyết định CEO và phân tích tình huống.'}},
-    {n:6, kind:'boss', icon:'trophy', anchor:'p3-d', en:'Boss Challenge', vi:'Thử thách Trùm cuối', d:{en:'Mixed Chapter 6 test in Cambridge style.', vi:'Bài kiểm tra tổng hợp Chương 6 theo phong cách Cambridge.'}},
-    {n:7, kind:'mastery', icon:'medal', anchor:'p3-weak', en:'Business Mastery', vi:'Làm chủ Kinh doanh', d:{en:'Personal revision built from your mistakes.', vi:'Ôn tập cá nhân từ những câu bạn làm sai.'}}
+    {n:1, kind:'academy', icon:'book', anchor:'p1', en:'Business Academy', vi:'Học viện Kinh doanh', d:{en:'Read and pass a quick check.', vi:'Đọc bài và làm bài kiểm tra nhanh.'}},
+    {n:2, kind:'vocab', icon:'cards', anchor:'p2-vocab', en:'Business Vocabulary', vi:'Từ vựng Kinh doanh', d:{en:'Flashcards and word games.', vi:'Thẻ từ và trò chơi từ vựng.'}},
+    {n:3, kind:'graded', icon:'clip', anchor:'p3-a', en:'Coursebook Practice', vi:'Luyện tập Coursebook', d:{en:'14 Coursebook questions.', vi:'14 câu Coursebook.'}},
+    {n:4, kind:'graded', icon:'bulb', anchor:'p3-b', en:'Knowledge Challenge', vi:'Thử thách Kiến thức', d:{en:'16 Workbook and challenge questions.', vi:'16 câu Workbook và thử thách.'}},
+    {n:5, kind:'mastery', icon:'medal', anchor:'p3-weak', en:'Business Mastery', vi:'Làm chủ Kinh doanh', d:{en:'Revise your mistakes.', vi:'Ôn lại câu làm sai.'}}
   ],
   parts: [
-    {id:'p3-a', part:'A', m:4, en:'Part A – Coursebook Exercises', vi:'Phần A – Bài tập Coursebook'},
-    {id:'p3-b', part:'B', m:4, en:'Part B – Workbook Exercises', vi:'Phần B – Bài tập Workbook', nostat:true},
-    {id:'p3-c', part:'C', m:3, flat:true, en:'Part C – Cambridge-style Practice (written for this app)', vi:'Phần C – Luyện tập kiểu Cambridge (biên soạn bổ sung)'}
+    {id:'p3-a', part:'A', m:3, en:'Part A – Coursebook (14)', vi:'Phần A – Coursebook (14 câu)'},
+    {id:'p3-b', part:'B', m:4, en:'Part B – Workbook (5)', vi:'Phần B – Workbook (5 câu)'},
+    {id:'p3-c', part:'C', m:4, flat:true, nostat:true, en:'Part C – Challenge (11)', vi:'Phần C – Thử thách (11 câu)'}
   ],
-  ach: ['vocab','analyst','decision','case','perfect','master']
+  practice: [
+    {part:'A', m:3, ids:['cb-ex-avg','cb-6.1-1','cb-6.2','cb-6.3-1','cb-6.3-2','cb-ty1-1','cb-6.4-a','cb-6.4-b','cb-6.4-c','cb-6.5-1','cb-6.5-2','cb-6.6-1','cb-ty2-2','cb-eq1-b']},
+    {part:'B', m:4, ids:['wb-6.1','wb-6.3','wb-6.4-a','wb-6.5','wb-arb-b']},
+    {part:'C', m:4, ids:['kc-sort-1','kc-sort-2','kc-6','kc-7','kc-8','kc-9','kc-12','boss-2','boss-7','boss-8','boss-14']}
+  ],
+  ach: ['vocab','perfect','master']
 };
