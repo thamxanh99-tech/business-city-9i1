@@ -1,0 +1,1213 @@
+{
+/* ================= utilities ================= */
+new MutationObserver(() => { for (const c of document.querySelectorAll('.stack td:not([data-l])')) { const tb = c.closest('table'); const hr = tb.tHead ? tb.tHead.rows[0] : tb.rows[0]; c.dataset.l = hr.cells[c.cellIndex]?.textContent || ''; } }).observe(document.documentElement, {childList: true, subtree: true});
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let QBY = {}, SUB = {}, VOC = {}, MIS = [];
+const AUTO = new Set(['mcq','tf','multi','fill','calc','match','sort']);
+const isAuto = q => AUTO.has(q.type);
+const KEY = 'bc-ibs-v2', KEY1 = 'bc-ibs-v1';
+
+/* ================= UI strings ================= */
+const T = {
+ en:{'nav.progress':'My Progress','nav.board':'Class Board','nav.how':'How to Play',
+  xp:'XP',coins:'Business Coins',missions:'Missions',ch6:'Chapter 6',closed:'Closed',soon:'Coming Soon',open:'Open',start:'Start Learning',cont:'Continue Learning',here:'You are here!',
+  closedMsg:'Chapter {n} is closed for now — your class is studying Chapter 6.',soonMsg:'Chapter {n} is coming soon.',
+  back:'Back to city map',backCh:'Back to chapter map',tasks:'missions completed',
+  m1:'Business Academy',m2:'Business Vocabulary',m3:'Knowledge Challenge',m4:'Business Practice',m5:'Case Study Challenge',m6:'Boss Challenge',m7:'Business Mastery',
+  m1d:'Read the Coursebook content and pass a quick check after each section.',m2d:'Flashcards, Vocabulary Market and the definition challenge.',m3d:'Spot the difference between easily confused ideas; Business Sorting.',m4d:'Coursebook and Workbook exercises with answers.',m5d:'CEO Decision game and case-study analysis.',m6d:'Mixed Chapter 6 test in Cambridge style.',m7d:'Personal revision built from your mistakes.',
+  locked:'Locked',done:'Completed',inprog:'In progress',lockMsg:'Complete Mission {n} first (70% or more).',
+  p1:'Coursebook Content',p2:'Key Knowledge',p3:'Interactive Practice',obj:'Learning objectives — in this chapter you will learn about:',
+  markRead:'I have read this section',readDone:'Section read',quick:'Quick check',ansExp:'Answer & Explanation',practise:'Practise this in Part A',
+  vocab:'A. Key Vocabulary',concepts:'B. Key Business Concepts',cases:'C. Business Case Studies',skills:'D. Cambridge Exam Skills',mistakes:'E. Common Mistakes',
+  partA:'Part A – Coursebook Exercises',partB:'Part B – Workbook Exercises',partC:'Part C – Cambridge-style Practice (written for this app)',partCase:'Case Study Challenge',partD:'Part D – Chapter 6 Boss Challenge',weak:'Practise Your Weak Areas',
+  correct:'Correct!',correct2:'Correct',incorrect:'Incorrect',tryAgain:'Try again — the hints can help.',check:'Check',hint:'Hint',showModel:'Show model answer',hideModel:'Hide model answer',ms:'Mark scheme / assessment criteria',model:'Model answer',selfchk:'Self-check your answer',saveSelf:'Save my self-assessment',selfDone:'Self-assessed',yourAns:'Your answer',
+  noAutoMark:'Written answers are not auto-marked. Compare yours with the model answer and mark scheme, then tick what you achieved.',
+  chkGeneric:['I used the business in the case (names, numbers).','I explained the effect on the business, not just listed points.','Where asked, I made a justified judgement.'],
+  src_cb:'Coursebook',src_wb:'Workbook',src_app:'Written for this app',p:'p.',marks:'marks',
+  skill:{K:'Knowledge',App:'Application',An:'Analysis',Ev:'Evaluation'},diff:['','Easy','Medium','Hard'],
+  score:'Score (first attempts)',answered:'answered',need70:'You need 70% to complete this mission.',retry:'Review and retry this mission',reviewSubs:'Review these sections first:',
+  passed:'Mission complete!',pick:'— choose —',flip:'Tap the card to flip',prev:'Previous',next:'Next',seen:'cards seen',
+  market:'Vocabulary Market',marketHow:'Tap a term, then tap its definition. Each correct match puts a product in your basket.',newRound:'Next stall',basket:'Your basket',
+  defch:'Definition challenge',confuse:'Commonly confused concepts',
+  ceo:'CEO Decision',ceoHow:'You are the CEO. Read each situation and choose what to do. You will see the impact of your decision.',scenario:'Scenario',nextSc:'Next scenario',ceoDone:'All decisions made.',
+  bossIntro:'Answer every question. Your score uses first attempts. 70% unlocks Business Mastery.',bossBest:'Boss score',
+  weakIntro:'The app looks at your first-attempt answers by section, then builds a 10-question round from what you got wrong and what you have not mastered.',
+  startRound:'Start a revision round',newRoundR:'Start a new round',roundOf:'Revision round',noData:'Answer some questions first — then this area will show your weak sections.',
+  reread:'Re-read in the Coursebook',wbPractise:'Practise again in the Workbook',accuracy:'Accuracy',
+  level:'Level',levels:['Business Rookie','Entrepreneur','Business Manager','Business Director','CEO','Business Tycoon'],
+  achT:{vocab:'Vocabulary Master',analyst:'Business Analyst',decision:'Smart Decision Maker',case:'Case Study Expert',perfect:'Perfect Mission',master:'Chapter 6 Master'},
+  achD:{vocab:'Complete Business Vocabulary with 90%+',analyst:'Self-assess 10 written answers',decision:'5 of 6 CEO decisions right first time',case:'Complete the Case Study Challenge',perfect:'Score 100% on a graded mission',master:'All 7 missions and Boss score 80%+'},
+  tycoon:'Business Tycoon',tycoonHow:'Spend Business Coins you earn from correct answers and missions to grow your company — from a small shop to a headquarters.',buy:'Build',owned:'Built',need:'Need',
+  bld:{shop:'Small Shop',retail:'Retail Store',office:'Office',warehouse:'Warehouse',factory:'Factory',hq:'Business Headquarters'},
+  name:'What is your name?',nameHelp:'Your teacher will see this name on the Class Board.',save:'Save',letsgo:"Let's go!",
+  profile:'Student Profile',reset:'Reset my progress',resetQ:'This deletes all your answers, XP and coins on this device and your synced copy. Are you sure?',yes:'Yes, reset',no:'Cancel',
+  sync_on:'Synced to your Claude account and the Class Board.',sync_local:'Saved in this browser only. Sign in to Claude to sync and appear on the Class Board.',sync_err:'Saved in this browser. Class Board sync failed — ask your teacher for edit/interact access to this app.',
+  dash:'My Learning Dashboard',k_comp:'Chapter 6 completion',k_att:'Questions attempted',k_cor:'Correct answers',k_inc:'Incorrect answers',k_first:'First-attempt accuracy',k_all:'Overall accuracy',k_mis:'Missions completed',k_hint:'Hints used',k_self:'Written answers self-assessed',
+  strong:'Strongest topics',weakT:'Weakest topics',bySrc:'Performance by source',bySub:'Accuracy by section',none:'No data yet',
+  cbPerf:'Coursebook',wbPerf:'Workbook',casePerf:'Case studies',appPerf:'App practice',
+  boardT:'Class Board',bName:'Student',bComp:'Chapter 6',bMis:'Missions',bBoss:'Boss',bAcc:'Accuracy',bUpd:'Last updated',bWeak:'Weak topics',
+  boardTeacher:'Live data from students who opened this app while signed in to Claude.',boardStudent:'Only your teacher can see the whole class. This is the row you are sending:',boardOff:'The Class Board needs you to be signed in to Claude. Right now progress is only saved in this browser, so your teacher cannot see it from another device.',
+  csv:'Download CSV',copy:'Copy CSV',copied:'Copied',empty:'No students yet.',loading:'Loading…',
+  howT:'How to Play',
+  how:['Pick your language (EN / VI) at the top. Switching never loses your answers, XP or coins.','Choose a subject (Business, Mathematics, Science). On the city map, the open chapter has a “You are here!” sign — press Start Learning to see its missions.','All missions are open — choose what to practise. A mission counts as completed at 70% on first attempts.','Multiple-choice answers are checked instantly. Fill-in answers are checked when you press Enter or leave the box.','Written answers are not auto-marked: compare with the model answer and mark scheme, then self-assess.','Earn XP: +10 first-try correct, +5 after a retry, +30 per mission, +100 for the Boss. Each question pays XP only once.','Spend Business Coins in Business Tycoon to build your company.','Wrong answers never block you. Business Mastery turns your mistakes into a personal revision round.'],
+  xpRules:'XP rules',storage:'Where is my progress saved?',
+  toastXP:'+{n} XP',mdoneT:'Mission {n} complete! +{x} XP, +{c} coins',achT2:'Achievement unlocked: {a}',levelUp:'Level up! You are now a {l}.',
+  cbRef:'Source',caseLbl:'Case / data',figure:'Figure',table:'Table'},
+ vi:{'nav.progress':'Tiến độ của tôi','nav.board':'Bảng lớp học','nav.how':'Cách chơi',
+  xp:'XP',coins:'Xu kinh doanh',missions:'Nhiệm vụ',ch6:'Chương 6',closed:'Đã đóng',soon:'Sắp mở',open:'Đang mở',start:'Bắt đầu học',cont:'Học tiếp',here:'Bạn đang ở đây!',
+  closedMsg:'Chương {n} hiện đã đóng — lớp đang học Chương 6.',soonMsg:'Chương {n} sắp được mở.',
+  back:'Về bản đồ thành phố',backCh:'Về bản đồ chương',tasks:'nhiệm vụ đã hoàn thành',
+  m1:'Học viện Kinh doanh',m2:'Từ vựng Kinh doanh',m3:'Thử thách Kiến thức',m4:'Luyện tập Kinh doanh',m5:'Thử thách Tình huống',m6:'Thử thách Trùm cuối',m7:'Làm chủ Kinh doanh',
+  m1d:'Đọc nội dung Coursebook và làm bài kiểm tra nhanh sau mỗi phần.',m2d:'Thẻ từ vựng, Chợ từ vựng và thử thách định nghĩa.',m3d:'Phân biệt các khái niệm dễ nhầm; trò Phân loại.',m4d:'Bài tập Coursebook và Workbook kèm đáp án.',m5d:'Trò chơi Quyết định CEO và phân tích tình huống.',m6d:'Bài kiểm tra tổng hợp Chương 6 theo phong cách Cambridge.',m7d:'Ôn tập cá nhân từ những câu bạn làm sai.',
+  locked:'Đang khóa',done:'Hoàn thành',inprog:'Đang học',lockMsg:'Hãy hoàn thành Nhiệm vụ {n} trước (từ 70% trở lên).',
+  p1:'Nội dung Coursebook',p2:'Kiến thức trọng tâm',p3:'Luyện tập tương tác',obj:'Mục tiêu bài học — trong chương này bạn sẽ học về:',
+  markRead:'Tôi đã đọc phần này',readDone:'Đã đọc',quick:'Kiểm tra nhanh',ansExp:'Đáp án & Giải thích',practise:'Luyện tập ở Phần A',
+  vocab:'A. Từ vựng trọng tâm',concepts:'B. Khái niệm kinh doanh trọng tâm',cases:'C. Tình huống kinh doanh',skills:'D. Kỹ năng thi Cambridge',mistakes:'E. Lỗi sai thường gặp',
+  partA:'Phần A – Bài tập Coursebook',partB:'Phần B – Bài tập Workbook',partC:'Phần C – Luyện tập kiểu Cambridge (biên soạn bổ sung)',partCase:'Thử thách Tình huống',partD:'Phần D – Thử thách Trùm cuối Chương 6',weak:'Luyện tập phần còn yếu',
+  correct:'Chính xác!',correct2:'Đúng',incorrect:'Chưa đúng',tryAgain:'Thử lại nhé — gợi ý có thể giúp bạn.',check:'Kiểm tra',hint:'Gợi ý',showModel:'Xem bài mẫu',hideModel:'Ẩn bài mẫu',ms:'Thang điểm / tiêu chí đánh giá',model:'Bài mẫu',selfchk:'Tự đánh giá câu trả lời',saveSelf:'Lưu tự đánh giá',selfDone:'Đã tự đánh giá',yourAns:'Câu trả lời của bạn',
+  noAutoMark:'Câu tự luận không được chấm tự động. Hãy so sánh với bài mẫu và thang điểm, rồi đánh dấu những gì bạn đạt được.',
+  chkGeneric:['Tôi đã dùng thông tin doanh nghiệp trong tình huống (tên, số liệu).','Tôi giải thích tác động đến doanh nghiệp chứ không chỉ liệt kê.','Khi đề yêu cầu, tôi đưa ra kết luận có căn cứ.'],
+  src_cb:'Coursebook',src_wb:'Workbook',src_app:'Biên soạn bổ sung',p:'tr.',marks:'điểm',
+  skill:{K:'Kiến thức',App:'Vận dụng',An:'Phân tích',Ev:'Đánh giá'},diff:['','Dễ','Trung bình','Khó'],
+  score:'Điểm (lần đầu)',answered:'đã làm',need70:'Cần đạt 70% để hoàn thành nhiệm vụ.',retry:'Ôn lại và làm lại nhiệm vụ',reviewSubs:'Hãy xem lại các phần sau trước:',
+  passed:'Hoàn thành nhiệm vụ!',pick:'— chọn —',flip:'Chạm vào thẻ để lật',prev:'Trước',next:'Tiếp',seen:'thẻ đã xem',
+  market:'Chợ từ vựng',marketHow:'Chạm vào một thuật ngữ, rồi chạm vào định nghĩa của nó. Mỗi cặp đúng thêm một món hàng vào giỏ.',newRound:'Quầy tiếp theo',basket:'Giỏ hàng của bạn',
+  defch:'Thử thách định nghĩa',confuse:'Các khái niệm dễ nhầm lẫn',
+  ceo:'Quyết định CEO',ceoHow:'Bạn là CEO. Đọc từng tình huống và chọn cách xử lý. Bạn sẽ thấy tác động của quyết định.',scenario:'Tình huống',nextSc:'Tình huống tiếp theo',ceoDone:'Đã ra đủ quyết định.',
+  bossIntro:'Trả lời tất cả câu hỏi. Điểm tính theo lần trả lời đầu tiên. Đạt 70% để mở Làm chủ Kinh doanh.',bossBest:'Điểm Trùm cuối',
+  weakIntro:'Ứng dụng xem kết quả lần đầu của bạn theo từng phần, rồi tạo vòng 10 câu từ những câu bạn sai và chưa thành thạo.',
+  startRound:'Bắt đầu vòng ôn tập',newRoundR:'Bắt đầu vòng mới',roundOf:'Vòng ôn tập',noData:'Hãy làm một số câu hỏi trước — sau đó khu vực này sẽ chỉ ra phần bạn còn yếu.',
+  reread:'Đọc lại trong Coursebook',wbPractise:'Luyện lại trong Workbook',accuracy:'Độ chính xác',
+  level:'Cấp độ',levels:['Business Rookie','Entrepreneur','Business Manager','Business Director','CEO','Business Tycoon'],
+  achT:{vocab:'Vocabulary Master',analyst:'Business Analyst',decision:'Smart Decision Maker',case:'Case Study Expert',perfect:'Perfect Mission',master:'Chapter 6 Master'},
+  achD:{vocab:'Hoàn thành Từ vựng Kinh doanh với 90%+',analyst:'Tự đánh giá 10 câu tự luận',decision:'Đúng 5/6 quyết định CEO ngay lần đầu',case:'Hoàn thành Thử thách Tình huống',perfect:'Đạt 100% một nhiệm vụ có chấm điểm',master:'Hoàn thành 7 nhiệm vụ và điểm Trùm cuối 80%+'},
+  tycoon:'Business Tycoon',tycoonHow:'Dùng Xu kinh doanh kiếm được từ câu trả lời đúng và nhiệm vụ để mở rộng công ty — từ cửa hàng nhỏ đến trụ sở chính.',buy:'Xây',owned:'Đã xây',need:'Cần',
+  bld:{shop:'Cửa hàng nhỏ (Small Shop)',retail:'Cửa hàng bán lẻ (Retail Store)',office:'Văn phòng (Office)',warehouse:'Nhà kho (Warehouse)',factory:'Nhà máy (Factory)',hq:'Trụ sở chính (Business Headquarters)'},
+  name:'Tên của bạn là gì?',nameHelp:'Giáo viên sẽ thấy tên này trên Bảng lớp học.',save:'Lưu',letsgo:'Bắt đầu!',
+  profile:'Hồ sơ học sinh',reset:'Xóa tiến độ của tôi',resetQ:'Thao tác này xóa toàn bộ câu trả lời, XP và xu trên thiết bị này và bản đồng bộ. Bạn chắc chứ?',yes:'Có, xóa',no:'Hủy',
+  sync_on:'Đã đồng bộ với tài khoản Claude và Bảng lớp học.',sync_local:'Chỉ lưu trên trình duyệt này. Đăng nhập Claude để đồng bộ và xuất hiện trên Bảng lớp học.',sync_err:'Đã lưu trên trình duyệt. Đồng bộ Bảng lớp học thất bại — hãy nhờ giáo viên cấp quyền tương tác cho ứng dụng.',
+  dash:'Bảng theo dõi học tập',k_comp:'Hoàn thành Chương 6',k_att:'Số câu đã làm',k_cor:'Số lần trả lời đúng',k_inc:'Số lần trả lời sai',k_first:'Độ chính xác lần đầu',k_all:'Độ chính xác tổng',k_mis:'Nhiệm vụ hoàn thành',k_hint:'Số gợi ý đã dùng',k_self:'Câu tự luận đã tự đánh giá',
+  strong:'Phần mạnh nhất',weakT:'Phần yếu nhất',bySrc:'Kết quả theo nguồn',bySub:'Độ chính xác theo phần',none:'Chưa có dữ liệu',
+  cbPerf:'Coursebook',wbPerf:'Workbook',casePerf:'Tình huống',appPerf:'Bài biên soạn thêm',
+  boardT:'Bảng lớp học',bName:'Học sinh',bComp:'Chương 6',bMis:'Nhiệm vụ',bBoss:'Trùm cuối',bAcc:'Chính xác',bUpd:'Cập nhật',bWeak:'Phần còn yếu',
+  boardTeacher:'Dữ liệu trực tiếp từ học sinh đã mở ứng dụng khi đăng nhập Claude.',boardStudent:'Chỉ giáo viên xem được cả lớp. Đây là dòng dữ liệu bạn đang gửi:',boardOff:'Bảng lớp học cần bạn đăng nhập Claude. Hiện tiến độ chỉ lưu trên trình duyệt này nên giáo viên không xem được từ thiết bị khác.',
+  csv:'Tải CSV',copy:'Sao chép CSV',copied:'Đã sao chép',empty:'Chưa có học sinh.',loading:'Đang tải…',
+  howT:'Cách chơi',
+  how:['Chọn ngôn ngữ (EN / VI) ở trên cùng. Đổi ngôn ngữ không làm mất câu trả lời, XP hay xu.','Chọn môn (Kinh doanh, Toán, Khoa học). Trên bản đồ, chương đang mở có biển “Bạn đang ở đây!” — nhấn Bắt đầu học để xem các nhiệm vụ.','Tất cả nhiệm vụ đều mở — chọn phần bạn muốn luyện. Nhiệm vụ được tính hoàn thành khi đạt 70% ở lần trả lời đầu.','Câu trắc nghiệm được chấm ngay. Câu điền từ được chấm khi bạn nhấn Enter hoặc rời ô nhập.','Câu tự luận không chấm tự động: so sánh với bài mẫu, thang điểm rồi tự đánh giá.','Nhận XP: +10 đúng lần đầu, +5 đúng sau khi thử lại, +30 mỗi nhiệm vụ, +100 cho Trùm cuối. Mỗi câu chỉ được tính XP một lần.','Dùng Xu kinh doanh trong Business Tycoon để xây dựng công ty.','Trả lời sai không bao giờ chặn bạn. Làm chủ Kinh doanh biến lỗi sai thành vòng ôn tập riêng.'],
+  xpRules:'Quy tắc XP',storage:'Tiến độ được lưu ở đâu?',
+  toastXP:'+{n} XP',mdoneT:'Hoàn thành Nhiệm vụ {n}! +{x} XP, +{c} xu',achT2:'Mở khóa thành tích: {a}',levelUp:'Lên cấp! Bạn là {l}.',
+  cbRef:'Nguồn',caseLbl:'Tình huống / số liệu',figure:'Hình',table:'Bảng'}
+};
+
+/* ================= state ================= */
+const fresh = () => ({v:1, name:'', lang:'en', xp:0, coins:0, ans:{}, h:{}, read:{}, fl:{}, vm:{}, md:{}, boss:null, mr:null, own:[], ach:{}, upd:0, hints:0});
+const freshR = () => ({v:2, name:'', lang:'en', cur:'business', subj:{}, stats:{}, upd:0});
+let R = freshR();
+try {
+  const raw = localStorage.getItem(KEY);
+  if (raw) R = Object.assign(freshR(), JSON.parse(raw));
+  else { const o = localStorage.getItem(KEY1); if (o) { const s1 = JSON.parse(o); R.name = s1.name || ''; R.lang = s1.lang || 'en'; R.subj.business = s1; } }
+} catch (e) {}
+if (!PACKS[R.cur]) R.cur = 'business';
+let S = fresh();
+const DEADLINE = '2027-01-04';
+const PACK_KEYS = Object.keys(PACKS).sort((a, b) => (PACKS[a].order || 9) - (PACKS[b].order || 9));
+const TAB_KEYS = PACK_KEYS.filter((k, i) => !PACKS[k].group || PACK_KEYS.findIndex(j => PACKS[j].group === PACKS[k].group) === i);
+const tabOn = k => k === BC.P.key || (PACKS[k].group && PACKS[k].group === BC.P.group);
+function activate(key) {
+  const P = PACKS[key] || PACKS.business; R.cur = P.key;
+  if (P.group) { R.grp = R.grp || {}; R.grp[P.group] = P.key; }
+  for (const k of ['chapters','sections','vocab','subs','methods','concepts','confusions','examSkills','mistakes','acts','Q','ceo','summary','cases','xadv','figs','c6']) BC[k] = P[k];
+  QBY = Object.fromEntries(BC.Q.map(q => [q.id, q])); SUB = Object.fromEntries(BC.subs.map(x => [x.id, x])); VOC = Object.fromEntries(BC.vocab.map(v => [v.id, v]));
+  MIS = P.missions; BC.P = P;
+  S = R.subj[P.store] = Object.assign(fresh(), R.subj[P.store] || {});
+  TMP.mround = null; TMP.flash = 0; TMP.flip = false;
+}
+const TMP = {sel:{}, model:{}, flash:0, flip:false, mk:null, mround:null, sortSel:{}, ceoIdx:0};
+const L = () => R.lang;
+const mt = n => tx(MIS[n - 1]);
+const chL = () => tx(BC.c6.label);
+const mk = k => MIS.find(m => m.kind === k);
+const achName = k => k === 'master' ? chL() + ' Master' : T[L()].achT[k];
+const achDesc = k => k === 'master' ? (L() === 'vi' ? `Hoàn thành ${MIS.length} nhiệm vụ${mk('boss') ? ' và điểm Trùm cuối 80%+' : ''}` : `Complete all ${MIS.length} missions${mk('boss') ? ' and score 80%+ on the Boss' : ''}`) : T[L()].achD[k];
+const lvNames = () => (BC.P && BC.P.levels) ? BC.P.levels[L()] : T[L()].levels;
+const sn = id => (SUB[id] && SUB[id].no) || (BC.c6.num || '6') + '.' + String(id).slice(1);
+const TT = {
+  forest: {en: {back: 'Back to forest map', coins: 'Leaf Coins', tycoon: 'Forest Lab Builder', tycoonHow: 'Spend Leaf Coins you earn from correct answers and missions to grow your forest research station — from a seed tent to a great observatory tree.', bld: {shop: 'Seed Tent', retail: 'Herb Garden', office: 'Microscope Hut', warehouse: 'Water Lab', factory: 'Greenhouse', hq: 'Great Observatory Tree'}},
+            vi: {back: 'Về bản đồ khu rừng', coins: 'Xu lá', tycoon: 'Xây trạm khoa học rừng', tycoonHow: 'Dùng Xu lá kiếm được từ câu trả lời đúng và nhiệm vụ để mở rộng trạm nghiên cứu trong rừng — từ lều hạt giống đến cây đài quan sát lớn.', bld: {shop: 'Lều hạt giống (Seed Tent)', retail: 'Vườn thảo mộc (Herb Garden)', office: 'Chòi kính hiển vi (Microscope Hut)', warehouse: 'Phòng thí nghiệm nước (Water Lab)', factory: 'Nhà kính (Greenhouse)', hq: 'Cây đài quan sát (Great Observatory Tree)'}}},
+  sea: {en: {back: 'Back to island map', coins: 'Shell Coins', tycoon: 'Island Builder', tycoonHow: 'Spend Shell Coins you earn from correct answers and missions to build your English island — from a little sandbank to a lighthouse library.', bld: {shop: 'Sandbank', retail: 'Palm Beach', office: 'Beach Hut', warehouse: 'Wooden Pier', factory: 'Sailing Boat', hq: 'Lighthouse Library'}},
+        vi: {back: 'Về bản đồ quần đảo', coins: 'Xu vỏ sò', tycoon: 'Xây đảo tiếng Anh', tycoonHow: 'Dùng Xu vỏ sò kiếm được từ câu trả lời đúng và nhiệm vụ để xây hòn đảo tiếng Anh của bạn — từ bãi cát nhỏ đến thư viện ngọn hải đăng.', bld: {shop: 'Bãi cát (Sandbank)', retail: 'Bãi dừa (Palm Beach)', office: 'Chòi biển (Beach Hut)', warehouse: 'Cầu tàu gỗ (Wooden Pier)', factory: 'Thuyền buồm (Sailing Boat)', hq: 'Thư viện hải đăng (Lighthouse Library)'}}},
+  sky: {en: {back: 'Back to garden map', coins: 'Star Coins', tycoon: 'Sky Garden Builder', tycoonHow: 'Spend Star Coins you earn from correct answers and missions to grow your garden above the clouds — from a tiny sprout to a giant number tree.', bld: {shop: 'Sprout', retail: 'Flower Bed', office: 'Sunflower', warehouse: 'Fruit Bush', factory: 'Rainbow Arch', hq: 'Giant Number Tree'}},
+        vi: {back: 'Về bản đồ khu vườn', coins: 'Xu sao', tycoon: 'Xây khu vườn trên mây', tycoonHow: 'Dùng Xu sao kiếm được từ câu trả lời đúng và nhiệm vụ để mở rộng khu vườn trên mây — từ mầm nhỏ đến cây số khổng lồ.', bld: {shop: 'Mầm non (Sprout)', retail: 'Luống hoa (Flower Bed)', office: 'Hoa hướng dương (Sunflower)', warehouse: 'Bụi cây ăn quả (Fruit Bush)', factory: 'Cầu vồng (Rainbow Arch)', hq: 'Cây số khổng lồ (Giant Number Tree)'}}}
+};
+const tth = k => { const o = TT[(BC.P && BC.P.theme) || 'city']; return o && o[L()] ? o[L()][k] : undefined; };
+const t = (k, vars) => { let s = (tth(k) ?? T[L()][k] ?? T.en[k] ?? k); if (vars) for (const [a,b] of Object.entries(vars)) s = s.replace('{'+a+'}', b); return s; };
+const tx = o => o == null ? '' : (typeof o === 'string' ? o : (o[L()] ?? o.en));
+const qt = q => L() === 'vi' ? q.v : q.e;
+const oth = () => L() === 'vi' ? 'en' : 'vi';
+const bi = (en, vi) => { const a = L() === 'vi' ? vi : en, b = L() === 'vi' ? en : vi; return (!b || a === b) ? (a || b || '') : `${a}<span class="tr" lang="${oth()}">${b}</span>`; };
+const biO = o => o == null ? '' : typeof o === 'string' ? o : bi(o.en, o.vi);
+const biL = (en, vi) => en.map((x, i) => `<li>${bi(x, vi[i])}</li>`).join('');
+const qbi = (q, f) => bi(q.e[f], q.v[f]);
+const qbiA = (q, f, i) => bi(q.e[f] && q.e[f][i], q.v[f] && q.v[f][i]);
+const biBlock = (en, vi) => { const a = L() === 'vi' ? vi : en, b = L() === 'vi' ? en : vi; return (a || '') + (b && b !== a ? `<div class="trb" lang="${oth()}">${b}</div>` : ''); };
+const msBi = q => biL(q.e.ms || [], q.v.ms || []);
+
+/* ================= cloud ================= */
+const cloud = {db:null, user:null, uid:null, status:'local', teacher:false, timer:null, busy:false, again:false};
+/* Google Apps Script mode (class version with Google Sheet tracking) */
+const GAS_URL = (typeof window !== 'undefined' && /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(window.GAS_URL || '')) ? window.GAS_URL : '';
+const GAS = (typeof google !== 'undefined' && google.script && google.script.run) ? google.script.run : (GAS_URL ? {remote: true} : null);
+const gas = {roster: [], status: 'local', timer: null, busy: false, again: false, pend: {}};
+const gcall = (fn, ...args) => GAS.remote
+  ? fetch(GAS_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({fn, args}), redirect: 'follow'}).then(r => r.json()).then(j => { if (!j || !j.ok) throw new Error((j && j.error) || 'server'); return j.data; })
+  : new Promise((ok, no) => GAS.withSuccessHandler(ok).withFailureHandler(no)[fn](...args));
+function pend(kind, ok) { if (!GAS) return; const p = (gas.pend[BC.P.key] ||= {n: 0, c: 0, reads: 0, self: 0, ev: []}); if (kind === 'q') { p.n++; if (ok) p.c++; } else if (kind === 'read') p.reads++; else if (kind === 'self') p.self++; else p.ev.push(kind); }
+async function gasPush() {
+  if (!GAS || !R.name) return;
+  if (gas.busy) { gas.again = true; return; }
+  gas.busy = true; const sent = gas.pend; gas.pend = {};
+  try {
+    const tt = {}; for (const k of PACK_KEYS) tt[k] = R.stats[k] || null;
+    const xp = PACK_KEYS.reduce((a, k) => a + ((R.subj[PACKS[k].store] || {}).xp || 0), 0);
+    await gcall('saveProgress', R.name, JSON.stringify(R), JSON.stringify({act: sent, stats: tt, xp}));
+    gas.status = 'on';
+  } catch (e) { gas.status = 'err'; for (const [k, p] of Object.entries(sent)) { const q = (gas.pend[k] ||= {n: 0, c: 0, reads: 0, self: 0, ev: []}); q.n += p.n; q.c += p.c; q.reads += p.reads; q.self += p.self; q.ev.push(...p.ev); } }
+  gas.busy = false;
+  if (gas.again) { gas.again = false; gasPush(); }
+}
+async function gasLoad(name) {
+  try { const raw = await gcall('loadProgress', name); if (raw) { const d = JSON.parse(raw); if (d && d.subj) { const lang = R.lang; R = Object.assign(freshR(), d); R.lang = lang; R.name = name; return true; } } } catch (e) { gas.status = 'err'; }
+  return false;
+}
+async function gasSwitch(name, then) {
+  if (name !== R.name) { const lang = R.lang, cur = R.cur; R = freshR(); R.lang = lang; R.cur = cur; R.name = name; }
+  await gasLoad(name); R.name = name; activate(R.cur);
+  try { localStorage.setItem(KEY, JSON.stringify(R)); } catch (e) {}
+  render(); if (then) { const [vw, an] = then.split('|'); go(vw, an); }
+}
+function save() {
+  S.upd = R.upd = Date.now();
+  try { R.stats[BC.P.key] = subjStats(); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify(R)); } catch (e) {}
+  if (cloud.db && cloud.uid) { clearTimeout(cloud.timer); cloud.timer = setTimeout(push, 1800); }
+  if (GAS && R.name) { clearTimeout(gas.timer); gas.timer = setTimeout(gasPush, 2500); }
+}
+async function push() {
+  if (cloud.busy) { cloud.again = true; return; }
+  cloud.busy = true;
+  try {
+    await cloud.db.collection('data/users/' + cloud.uid).doc('all').set({s: JSON.stringify(R), upd: R.upd});
+    if (R.name) await cloud.db.doc('board/' + cloud.uid).set(boardRow());
+    cloud.status = 'on';
+  } catch (e) { cloud.status = 'err'; }
+  cloud.busy = false;
+  if (cloud.again) { cloud.again = false; push(); }
+}
+async function initCloud() {
+  try {
+    const [db, user] = await Promise.all([window.claude?.use?.('db'), window.claude?.use?.('user')]);
+    if (!db || !user) return;
+    cloud.db = db; cloud.user = user;
+    cloud.uid = await user.id();
+    cloud.teacher = !!(await user.canEdit());
+    if (!cloud.uid) return;
+    const col = db.collection('data/users/' + cloud.uid);
+    const snap = await col.doc('all').get();
+    let changed = false;
+    if (snap.exists) {
+      const d = snap.data();
+      if (d && d.s && (d.upd || 0) > (R.upd || 0)) { const lang = R.lang, cur = R.cur; R = Object.assign(freshR(), JSON.parse(d.s)); R.lang = lang; R.cur = cur; changed = true; }
+    } else {
+      const old = await col.doc('c6').get();
+      if (old.exists) { const d = old.data(); if (d && d.s && (d.upd || 0) > ((R.subj.business || {}).upd || 0)) { const s1 = JSON.parse(d.s); R.subj.business = s1; if (!R.name) R.name = s1.name || ''; changed = true; } }
+    }
+    if (changed) { try { localStorage.setItem(KEY, JSON.stringify(R)); } catch (e) {} activate(R.cur); render(); }
+    cloud.status = 'on';
+    if (R.name) push();
+  } catch (e) { if (cloud.db) cloud.status = 'err'; }
+}
+
+/* ================= scoring ================= */
+const hist = id => (S.h[id] ||= {a:0, c:0, i:0, f:null, x:0});
+function addXP(n, el) { const before = levelOf(S.xp); S.xp += n; flyXP(n, el); const after = levelOf(S.xp); if (after > before) toast(t('levelUp', {l: lvNames()[after]})); }
+function award(id, first, el) { const H = hist(id); if (H.x) return; H.x = 1; addXP(first ? 10 : 5, el); if (first) S.coins += 2; }
+function recordSingle(q, key, ok, el) {
+  const st = (S.ans[key] ||= {}); const H = hist(q.id);
+  st.a = (st.a || 0) + 1; H.a++; ok ? H.c++ : H.i++;
+  if (st.a === 1) pend('q', ok);
+  if (H.f === null) H.f = ok ? 1 : 0;
+  if (st.f === undefined) st.f = ok;
+  if (key.startsWith('r:') && st.a === 1) H.rf = ok ? 1 : 0;
+  if (ok) { st.c = true; award(q.id, st.f, el); }
+}
+function recordRow(q, key, i, ok, el) {
+  const st = (S.ans[key] ||= {}); st.r ||= {}; const H = hist(q.id);
+  if (!Object.keys(st.r).some(k => st.r[k].f !== undefined)) pend('q', ok);
+  const r = (st.r[i] ||= {}); H.a++; ok ? H.c++ : H.i++;
+  if (r.f === undefined) r.f = ok;
+  if (ok) r.ok = true;
+  const n = (q.rows || q.items).en.length;
+  const firsts = Object.values(st.r).filter(x => x.f !== undefined).length;
+  if (firsts === n) { const fr = Object.values(st.r).filter(x => x.f).length / n; if (H.f === null) H.f = fr; if (key.startsWith('r:') && st.rfDone !== 1) { H.rf = fr; st.rfDone = 1; } }
+  if (Object.values(st.r).filter(x => x.ok).length === n && !st.c) {
+    st.c = true; st.f = Object.values(st.r).every(x => x.f); award(q.id, st.f, el);
+  }
+}
+function itemScore(q, key = q.id) {
+  const st = S.ans[key]; if (!st) return 0;
+  if (q.type === 'match' || q.type === 'sort') { const n = (q.rows || q.items).en.length; return st.r ? Object.values(st.r).filter(x => x.f).length / n : 0; }
+  return st.f ? 1 : 0;
+}
+const itemDone = (q, key = q.id) => isAuto(q) ? !!S.ans[key]?.c : !!S.ans[key]?.done;
+const levelOf = xp => [0,150,350,600,900,1250].filter(v => xp >= v).length - 1;
+const LV = [0,150,350,600,900,1250];
+
+const qOf = m => BC.Q.filter(q => q.m === m);
+function mstate(n) {
+  const M = MIS[n - 1], k = M.kind;
+  const auto = qOf(n).filter(isAuto), structs = qOf(n).filter(q => !isAuto(q));
+  let total = auto.length, answered = auto.filter(q => itemDone(q)).length, sc = auto.reduce((a, q) => a + itemScore(q), 0), extra = true, scoreN = auto.length;
+  if (k === 'academy') { total += BC.subs.length; const r = BC.subs.filter(s => S.read[s.id]).length; answered += r; extra = r === BC.subs.length; }
+  if (k === 'vocab') { const V = BC.vocab.length; const fl = BC.vocab.filter(v => S.fl[v.id]).length, vm = BC.vocab.filter(v => S.vm[v.id]?.ok).length;
+    total += 2 * V; answered += fl + vm; sc += BC.vocab.filter(v => S.vm[v.id]?.f).length; scoreN += V; extra = fl === V && vm === V; }
+  if (k === 'case') { const need = Math.min(3, structs.length), d = structs.filter(q => itemDone(q)).length; total += need; answered += Math.min(need, d); extra = d >= need; }
+  if (k === 'boss') { const d = structs.filter(q => itemDone(q)).length; total += structs.length; answered += d; extra = d >= Math.min(1, structs.length); }
+  if (k === 'mastery') { const r = S.mr; total = r ? r.ids.length : 10; answered = r ? r.ids.filter(id => QBY[id] && itemDone(QBY[id], 'r:' + id)).length : 0;
+    sc = r ? r.ids.filter(id => QBY[id]).reduce((a, id) => a + itemScore(QBY[id], 'r:' + id), 0) : 0; scoreN = r ? r.ids.length : 10; }
+  const score = scoreN ? sc / scoreN : 0;
+  const allAns = k === 'mastery' ? !!(S.mr && answered === S.mr.ids.length) : auto.every(q => itemDone(q));
+  return {total, answered, score, extra, allAns, unlocked: true, done: !!S.md[n], frac: S.md[n] ? 1 : Math.min(.99, total ? answered / total : 0)};
+}
+function checkMissions() {
+  for (const m of MIS) {
+    if (S.md[m.n]) continue;
+    const s = mstate(m.n);
+    if (s.unlocked && s.allAns && s.extra && s.score >= .7) {
+      S.md[m.n] = {score: Math.round(s.score * 100), at: Date.now()};
+      const x = m.kind === 'boss' ? 100 : 30, c = m.kind === 'boss' ? 50 : 20;
+      addXP(x); S.coins += c; pend('mission ' + m.n + ' ' + S.md[m.n].score + '%');
+      toast(t('mdoneT', {n: m.n, x, c}));
+    }
+  }
+  if (mk('boss')) { const b = mstate(mk('boss').n); if (b.allAns) { const sc = Math.round(b.score * 100); if (!S.boss || sc > S.boss.score) S.boss = {score: sc, at: Date.now()}; } }
+  checkAch();
+}
+function pct() { return Math.round(MIS.reduce((a, m) => a + mstate(m.n).frac, 0) / MIS.length * 100); }
+const mdoneN = () => MIS.filter(m => S.md[m.n]).length;
+function checkAch() {
+  const vm = mk('vocab'), cm = mk('case'), bm = mk('boss');
+  const A = {
+    vocab: !!(vm && S.md[vm.n] && S.md[vm.n].score >= 90),
+    analyst: BC.Q.filter(q => q.type === 'struct' && S.ans[q.id]?.done).length >= Math.min(10, BC.Q.filter(q => q.type === 'struct').length || 99),
+    decision: !!BC.ceo && BC.Q.filter(q => q.game === 'ceo' && S.ans[q.id]?.f).length >= 5,
+    case: !!(cm && S.md[cm.n]),
+    perfect: Object.values(S.md).some(x => x && x.score === 100),
+    master: mdoneN() === MIS.length && (!bm || (S.boss?.score || 0) >= 80)
+  };
+  for (const k of BC.P.ach) if (A[k] && !S.ach[k]) { S.ach[k] = Date.now(); toast(t('achT2', {a: achName(k)})); }
+}
+function subStats() {
+  const out = {};
+  for (const s of BC.subs) out[s.id] = {n:0, f:0, a:0, c:0};
+  for (const [id, H] of Object.entries(S.h)) {
+    let sub = QBY[id]?.sub; if (!sub && id.startsWith('vm-')) sub = VOC[id.slice(3)]?.sub;
+    if (!sub || !out[sub]) continue;
+    const ef = H.rf ?? H.f;
+    if (ef !== null && ef !== undefined) { out[sub].n++; out[sub].f += ef; }
+    out[sub].a += H.c + H.i; out[sub].c += H.c;
+  }
+  for (const s of Object.values(out)) s.acc = s.n ? s.f / s.n : null;
+  return out;
+}
+function totals() {
+  let a = 0, c = 0, i = 0, fn = 0, fs = 0, attempted = 0;
+  for (const H of Object.values(S.h)) { c += H.c; i += H.i; if (H.a) attempted++; if (H.f !== null) { fn++; fs += H.f; } }
+  const selfd = BC.Q.filter(q => q.type === 'struct' && S.ans[q.id]?.done).length;
+  return {c, i, attempted: attempted + selfd, first: fn ? fs / fn : null, overall: c + i ? c / (c + i) : null, selfd};
+}
+function srcPerf(filter) { let n = 0, f = 0; for (const q of BC.Q) { const H = S.h[q.id]; if (H && H.f !== null && filter(q)) { n++; f += H.f; } } return n ? f / n : null; }
+const isCase = q => q.game === 'ceo' || (q.act && BC.acts[q.act]?.title);
+function weakList() { const ss = subStats(); return BC.subs.filter(s => ss[s.id].acc !== null && ss[s.id].acc < .7).sort((a, b) => ss[a.id].acc - ss[b.id].acc); }
+function subjStats() {
+  const tt = totals();
+  return {pct: pct(), missions: mdoneN(), of: MIS.length, boss: S.boss ? S.boss.score : null, acc: tt.first === null ? null : Math.round(tt.first * 100), weak: weakList().slice(0, 3).map(s => s.id), upd: S.upd || Date.now()};
+}
+function boardRow() {
+  R.stats[BC.P.key] = subjStats();
+  const b = R.stats.business || {};
+  return {name: R.name.slice(0, 60), pct: b.pct ?? 0, missions: b.missions ?? 0, boss: b.boss ?? null, acc: b.acc ?? null, weak: b.weak || [], subj: JSON.parse(JSON.stringify(R.stats)), upd: Date.now()};
+}
+
+/* ================= feedback ================= */
+function toast(msg) { const b = $('#toastbox'); const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; b.innerHTML = ''; b.appendChild(d); clearTimeout(toast.tm); toast.tm = setTimeout(() => d.remove(), 3200); }
+function flyXP(n, el) { const d = document.createElement('div'); d.className = 'xpfly'; d.textContent = '+' + n + ' XP'; const r = el?.getBoundingClientRect?.() || {left: innerWidth / 2, top: innerHeight / 2}; d.style.left = (r.left + 10) + 'px'; d.style.top = (r.top) + 'px'; document.body.appendChild(d); setTimeout(() => d.remove(), 1200); }
+
+/* ================= icons ================= */
+const IC = {
+ xp:'<svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="#E8B85C" stroke="#243B53" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+ coin:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#E8B85C" stroke="#243B53" stroke-width="1.5"/><text x="12" y="16.5" text-anchor="middle" font-size="11" font-weight="800" fill="#243B53" font-family="Nunito">B</text></svg>',
+ flag:'<svg viewBox="0 0 24 24"><path d="M6 21V4m0 1h11l-2 4 2 4H6" fill="#438C83" stroke="#243B53" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+ tip:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#C77D63"/><path d="M12 6v8M12 17v1" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>',
+ chart:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V5M16 20v-7M22 20H2" stroke="#243B53" stroke-width="2.2" stroke-linecap="round"/></svg>'
+};
+const G = { /* small glyphs, 24x24, drawn in navy on a cream badge */
+ bulb:'<path d="M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3zM9.5 20h5" fill="#E8B85C" stroke="#243B53" stroke-width="1.6"/>',
+ sectors:'<path d="M3 20h18M5 20v-6l4-3v9M11 20V8h4v12M17 20v-9h3v9" fill="none" stroke="#243B53" stroke-width="1.8" stroke-linejoin="round"/>',
+ growth:'<path d="M4 20V14M9 20V10M14 20V12M19 20V5M4 10l5-4 5 3 6-6" fill="none" stroke="#243B53" stroke-width="1.9" stroke-linecap="round"/>',
+ handshake:'<path d="M2 12l4-4 4 2 3-2 3 2 4-2 2 4-6 5-3-2-3 2z" fill="#E8B85C" stroke="#243B53" stroke-width="1.5" stroke-linejoin="round"/>',
+ target:'<circle cx="12" cy="12" r="8" fill="#fff" stroke="#243B53" stroke-width="1.8"/><circle cx="12" cy="12" r="4.5" fill="#C77D63"/><circle cx="12" cy="12" r="1.6" fill="#fff"/>',
+ people:'<circle cx="8" cy="8" r="3" fill="#C77D63"/><circle cx="16" cy="8" r="3" fill="#438C83"/><path d="M2.5 19c0-3.5 2.5-6 5.5-6s5.5 2.5 5.5 6M10.5 19c0-3.5 2.5-6 5.5-6s5.5 2.5 5.5 6" fill="#E8B85C" stroke="#243B53" stroke-width="1.4"/>',
+ org:'<rect x="9" y="3" width="6" height="5" rx="1" fill="#E8B85C" stroke="#243B53" stroke-width="1.4"/><rect x="2" y="15" width="6" height="5" rx="1" fill="#fff" stroke="#243B53" stroke-width="1.4"/><rect x="16" y="15" width="6" height="5" rx="1" fill="#fff" stroke="#243B53" stroke-width="1.4"/><path d="M12 8v4M5 15v-3h14v3" fill="none" stroke="#243B53" stroke-width="1.4"/>',
+ badge:'<rect x="5" y="3" width="14" height="18" rx="2" fill="#fff" stroke="#243B53" stroke-width="1.6"/><circle cx="12" cy="10" r="3" fill="#438C83"/><path d="M8 17h8" stroke="#243B53" stroke-width="1.6"/>',
+ chat:'<path d="M3 5h12v8H8l-4 3v-3H3zM11 15v2h6l3 2v-2h1V9h-3" fill="#fff" stroke="#243B53" stroke-width="1.5" stroke-linejoin="round"/>',
+ cart:'<path d="M3 4h3l2 11h10l2-8H7" fill="none" stroke="#243B53" stroke-width="1.8" stroke-linejoin="round"/><circle cx="9" cy="19" r="1.7" fill="#243B53"/><circle cx="17" cy="19" r="1.7" fill="#243B53"/>',
+ search:'<circle cx="10" cy="10" r="6" fill="#fff" stroke="#243B53" stroke-width="2"/><path d="M15 15l5 5" stroke="#243B53" stroke-width="2.4" stroke-linecap="round"/>',
+ tag:'<path d="M3 12V4h8l10 10-8 8z" fill="#E8B85C" stroke="#243B53" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7.5" cy="8" r="1.6" fill="#243B53"/>',
+ van:'<path d="M2 7h11v9H2zM13 10h4l3 3v3h-7z" fill="#fff" stroke="#243B53" stroke-width="1.5" stroke-linejoin="round"/><circle cx="6" cy="17.5" r="1.8" fill="#243B53"/><circle cx="16.5" cy="17.5" r="1.8" fill="#243B53"/>',
+ board:'<rect x="3" y="4" width="18" height="12" rx="1" fill="#fff" stroke="#243B53" stroke-width="1.6"/><path d="M6 13l3-4 3 2 4-4M8 20l4-4 4 4" fill="none" stroke="#243B53" stroke-width="1.5"/>',
+ factory:'<path d="M3 20V10l5 3V10l5 3V6h3v14z" fill="#fff" stroke="#243B53" stroke-width="1.6" stroke-linejoin="round"/><path d="M17 20V4h3v16" fill="#C77D63" stroke="#243B53" stroke-width="1.4"/>',
+ calc:'<rect x="5" y="3" width="14" height="18" rx="2" fill="#fff" stroke="#243B53" stroke-width="1.6"/><rect x="8" y="6" width="8" height="3" fill="#438C83"/><path d="M8.5 13h1M12 13h1M15 13h1M8.5 17h1M12 17h1M15 17h1" stroke="#243B53" stroke-width="2" stroke-linecap="round"/>',
+ medal:'<path d="M8 3l4 6 4-6" fill="none" stroke="#C77D63" stroke-width="2.2"/><circle cx="12" cy="15" r="6" fill="#E8B85C" stroke="#243B53" stroke-width="1.6"/><path d="M12 12v6" stroke="#243B53" stroke-width="1.6"/>',
+ pin:'<path d="M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11z" fill="#C77D63" stroke="#243B53" stroke-width="1.5"/><circle cx="12" cy="10" r="2.2" fill="#fff"/>',
+ bank:'<path d="M3 9l9-5 9 5zM5 10v7M9.5 10v7M14.5 10v7M19 10v7M3 19h18" fill="#E8B85C" stroke="#243B53" stroke-width="1.6" stroke-linejoin="round"/>',
+ coins:'<ellipse cx="12" cy="7" rx="7" ry="3" fill="#E8B85C" stroke="#243B53" stroke-width="1.5"/><path d="M5 7v4c0 1.7 3 3 7 3s7-1.3 7-3V7M5 11v4c0 1.7 3 3 7 3s7-1.3 7-3v-4" fill="none" stroke="#243B53" stroke-width="1.5"/>',
+ ledger:'<rect x="4" y="3" width="16" height="18" rx="2" fill="#fff" stroke="#243B53" stroke-width="1.6"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#243B53" stroke-width="1.6"/>',
+ scale:'<path d="M12 4v16M6 20h12M4 8h16M4 8l-2 6h6zM20 8l-2 6h6z" fill="none" stroke="#243B53" stroke-width="1.6" stroke-linejoin="round"/>',
+ chart:'<path d="M4 20V12M9 20V8M14 20v-5M19 20V4M2 20h20" stroke="#243B53" stroke-width="2.2" stroke-linecap="round"/>',
+ hall:'<path d="M3 9l9-5 9 5M5 10h14v8H5zM9 18v-4h6v4M3 20h18" fill="#fff" stroke="#243B53" stroke-width="1.6" stroke-linejoin="round"/>',
+ leaf:'<path d="M5 19C5 9 11 4 20 4c0 9-5 15-15 15zM5 19l8-8" fill="#9cc7a6" stroke="#243B53" stroke-width="1.6"/>',
+ globe:'<circle cx="12" cy="12" r="9" fill="#cfe5ee" stroke="#243B53" stroke-width="1.6"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" fill="none" stroke="#243B53" stroke-width="1.3"/>',
+ exam:'<rect x="5" y="3" width="14" height="18" rx="2" fill="#fff" stroke="#243B53" stroke-width="1.6"/><path d="M8 9l2 2 4-4M8 15h8" fill="none" stroke="#438C83" stroke-width="1.8"/>',
+ book:'<path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1z" fill="#fff" stroke="#243B53" stroke-width="1.6"/><path d="M12 6v14" stroke="#243B53" stroke-width="1.4"/>',
+ cards:'<rect x="3" y="6" width="12" height="14" rx="2" fill="#fff" stroke="#243B53" stroke-width="1.5"/><rect x="9" y="3" width="12" height="14" rx="2" fill="#E8B85C" stroke="#243B53" stroke-width="1.5"/><path d="M12 8h6M12 11h4" stroke="#243B53" stroke-width="1.4"/>',
+ clip:'<rect x="5" y="4" width="14" height="17" rx="2" fill="#fff" stroke="#243B53" stroke-width="1.6"/><rect x="9" y="2.5" width="6" height="3.5" rx="1" fill="#C77D63" stroke="#243B53" stroke-width="1.2"/><path d="M8 11l2 2 4-4M8 17h8" fill="none" stroke="#243B53" stroke-width="1.6"/>',
+ case:'<rect x="3" y="7" width="18" height="13" rx="2" fill="#C77D63" stroke="#243B53" stroke-width="1.6"/><path d="M9 7V5h6v2M3 12h18" fill="none" stroke="#243B53" stroke-width="1.6"/>',
+ trophy:'<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1.5 4.5 3.5 4.5M17 6h3c0 3-1.5 4.5-3.5 4.5M12 14v3M8 20h8l-1-3H9z" fill="#E8B85C" stroke="#243B53" stroke-width="1.5" stroke-linejoin="round"/>',
+ lock:'<rect x="6" y="11" width="12" height="9" rx="2" fill="#5d6b78"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3" fill="none" stroke="#5d6b78" stroke-width="2.2"/>',
+ clock:'<circle cx="12" cy="12" r="8.5" fill="#fff" stroke="#5d6b78" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="#5d6b78" stroke-width="2" stroke-linecap="round"/>',
+ flask:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" fill="#fff" stroke="#243B53" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 15h10l2 3.5a1.5 1.5 0 0 1-1.3 2.2H6.3A1.5 1.5 0 0 1 5 18.5z" fill="#438C83"/><circle cx="11" cy="17.5" r="1" fill="#fff"/>',
+ dice:'<rect x="3" y="3" width="18" height="18" rx="4" fill="#fff" stroke="#243B53" stroke-width="1.7"/><circle cx="8" cy="8" r="1.7" fill="#C77D63"/><circle cx="16" cy="8" r="1.7" fill="#C77D63"/><circle cx="12" cy="12" r="1.7" fill="#C77D63"/><circle cx="8" cy="16" r="1.7" fill="#C77D63"/><circle cx="16" cy="16" r="1.7" fill="#C77D63"/>',
+ atom:'<circle cx="12" cy="12" r="2.2" fill="#C77D63"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8" fill="none" stroke="#243B53" stroke-width="1.5"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8" fill="none" stroke="#243B53" stroke-width="1.5" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8" fill="none" stroke="#243B53" stroke-width="1.5" transform="rotate(-60 12 12)"/>',
+ check:'<circle cx="12" cy="12" r="10" fill="#2f8a5b"/><path d="M7 12.5l3.2 3L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
+};
+const glyph = (k, x, y, s = 24) => `<g transform="translate(${x},${y}) scale(${s / 24})">${G[k] || ''}</g>`;
+const gsvg = (k, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${G[k]}</svg>`;
+
+/* ================= header ================= */
+function renderHeader() {
+  document.documentElement.lang = L();
+  $('.brand b').textContent = BC.P.brand.name; $('.brand small').textContent = BC.P.brand.sub; document.title = BC.P.brand.name + ' – Cambridge IGCSE'; document.body.dataset.theme = THEME();
+  $$('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
+  $$('.lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === L()));
+  $('#avatar').textContent = (R.name || '?').trim().charAt(0).toUpperCase() || '?';
+  const p = pct(), lv = levelOf(S.xp);
+  $('#stats').innerHTML = `<span title="${t('xp')}">${IC.xp}${S.xp} XP</span><span title="${t('coins')}">${IC.coin}${S.coins}</span>
+   <span>${IC.flag}${mdoneN()}/${MIS.length} ${t('missions')}</span><span>${chL()} <span class="pbar"><i style="width:${p}%"></i></span> ${p}%</span>
+   <span class="muted">${t('level')} ${lv + 1}: ${lvNames()[lv]}</span>`;
+  const hh = $('header.top').offsetHeight; document.documentElement.style.setProperty('--hh', hh + 'px');
+}
+
+/* ================= city map ================= */
+const SECCOL = {1:'#C77D63',2:'#438C83',3:'#E8B85C',4:'#5b7fa3',5:'#3a7a70',6:'#b06b52',7:'#243B53'};
+const KIND = {bulb:'shop',cart:'shop',tag:'shop',search:'shop',sectors:'factory',factory:'factory',medal:'factory',calc:'factory',bank:'bank',coins:'bank',ledger:'bank',scale:'bank',hall:'bank',van:'warehouse',pin:'warehouse',globe:'warehouse'};
+function wrap(s, n) { const w = s.split(' '); const out = ['']; for (const x of w) { if ((out[out.length - 1] + ' ' + x).trim().length > n && out[out.length - 1]) out.push(x); else out[out.length - 1] = (out[out.length - 1] + ' ' + x).trim(); } return out; }
+function building(x, y, c, kind, col, big) {
+  const w = big ? 112 : 96, h = big ? 78 : 62, l = x - w / 2, top = y - h;
+  const dark = 'rgba(36,59,83,.18)';
+  let roof = '', extra = '';
+  if (kind === 'shop') roof = `<path d="M${l - 6} ${top} h${w + 12} l-6 14 h-${w} z" fill="${col}"/>` + [0,1,2,3,4,5].map(i => `<path d="M${l - 6 + i * (w + 12) / 6} ${top} h${(w + 12) / 12} l-1 14 h-${(w + 12) / 12 - 2} z" fill="#fff" opacity=".75"/>`).join('');
+  else if (kind === 'factory') { roof = [0,1,2].map(i => `<path d="M${l + i * w / 3} ${top} l${w / 3} -14 v14 z" fill="${col}"/>`).join(''); extra = `<rect x="${l + w - 16}" y="${top - 30}" width="10" height="30" fill="#8a97a3"/><circle cx="${l + w - 11}" cy="${top - 36}" r="5" fill="#e6e1d5"/>`; }
+  else if (kind === 'bank') roof = `<path d="M${l - 4} ${top} L${x} ${top - 20} L${l + w + 4} ${top} z" fill="${col}"/>` + [1,2,3,4].map(i => `<rect x="${l + i * w / 5 - 4}" y="${top + 6}" width="8" height="${h - 14}" fill="#fff" opacity=".8"/>`).join('');
+  else if (kind === 'warehouse') roof = `<path d="M${l - 4} ${top + 2} Q${x} ${top - 20} ${l + w + 4} ${top + 2} z" fill="${col}"/>`;
+  else roof = `<rect x="${l + 10}" y="${top - 22}" width="${w - 20}" height="24" rx="3" fill="${col}"/><rect x="${l + 14}" y="${top - 17}" width="${w - 28}" height="5" fill="#fff" opacity=".5"/>`;
+  const win = kind === 'bank' ? '' : [0,1,2,3].map(i => [0,1].map(j => `<rect x="${l + 10 + i * (w - 20) / 4}" y="${top + 10 + j * 18}" width="${(w - 20) / 4 - 6}" height="11" rx="2" fill="#DCE9DF"/>`).join('')).join('');
+  return `<ellipse cx="${x}" cy="${y + 2}" rx="${w / 2 + 10}" ry="8" fill="${dark}"/>${extra}
+   <rect x="${l}" y="${top}" width="${w}" height="${h}" rx="6" fill="#fffaf0" stroke="#243B53" stroke-width="2"/>
+   <rect x="${l + w - 14}" y="${top}" width="14" height="${h}" rx="4" fill="${dark}"/>${roof}${win}
+   <rect x="${x - 9}" y="${y - 20}" width="18" height="20" rx="3" fill="${col}" stroke="#243B53" stroke-width="1.5"/>`;
+}
+function tree(x, y, s = 1) { return `<g transform="translate(${x},${y}) scale(${s})"><rect x="-2" y="-4" width="4" height="12" fill="#8a6b4f"/><circle cx="0" cy="-12" r="11" fill="#7fb08a"/><circle cx="-6" cy="-6" r="7" fill="#6aa079"/><circle cx="6" cy="-7" r="7" fill="#8cc097"/></g>`; }
+function car(x, y, col, flip) { return `<g transform="translate(${x},${y}) ${flip ? 'scale(-1,1)' : ''}"><rect x="-14" y="-8" width="28" height="10" rx="4" fill="${col}"/><path d="M-8 -8 l4 -6 h9 l4 6z" fill="${col}"/><rect x="-5" y="-13" width="5" height="4" fill="#DCE9DF"/><circle cx="-8" cy="3" r="3.2" fill="#243B53"/><circle cx="8" cy="3" r="3.2" fill="#243B53"/></g>`; }
+function deco(i, x, y) {
+  const ox = x < 200 ? 330 : 70, k = i % 5;
+  if (k === 0) return tree(ox - 20, y - 10) + tree(ox + 18, y + 6, .8);
+  if (k === 1) return `<g transform="translate(${ox},${y - 30})"><rect x="-26" y="0" width="52" height="34" rx="3" fill="#fff" stroke="#243B53" stroke-width="1.5"/><path d="M-20 26l10-10 8 6 14-14" fill="none" stroke="#438C83" stroke-width="3" stroke-linecap="round"/><rect x="-2" y="34" width="4" height="22" fill="#8a97a3"/></g>`;
+  if (k === 2) return car(ox, y + 18, '#C77D63', x < 200) + tree(ox + 30, y - 18, .7);
+  if (k === 3) return `<g transform="translate(${ox},${y - 6})"><circle r="10" fill="#E8B85C" stroke="#243B53" stroke-width="1.5"/><text y="4" text-anchor="middle" font-size="10" font-weight="800" fill="#243B53">$</text><circle cx="16" cy="10" r="8" fill="#E8B85C" stroke="#243B53" stroke-width="1.5"/></g>` + tree(ox - 26, y + 10, .75);
+  return `<g transform="translate(${ox - 16},${y - 14})"><rect width="30" height="24" rx="3" fill="#d8a77f" stroke="#243B53" stroke-width="1.4"/><path d="M0 8h30M15 0v8" stroke="#243B53" stroke-width="1.2"/></g>` + tree(ox + 26, y + 4, .8);
+}
+function secSign(sec, x, y) {
+  const lines = wrap(tx(sec), 18).slice(0, 3), h = 26 + lines.length * 14;
+  return `<g transform="translate(${x},${y - 46})"><rect x="-3" y="${h - 6}" width="6" height="40" fill="#8a97a3"/>
+   <rect x="-66" y="0" width="132" height="${h}" rx="9" fill="${SECCOL[sec.n]}" stroke="#243B53" stroke-width="1.5"/>
+   <text y="16" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="10.5" fill="#fff" letter-spacing=".5">${esc(tx(BC.P.sectionWord)).toUpperCase()} ${sec.n}</text>
+   ${lines.map((l, j) => `<text y="${31 + j * 14}" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="11.5" fill="#fff">${esc(l)}</text>`).join('')}</g>`;
+}
+/* ================= subject themes: city · forest · sky ================= */
+const THEME = () => (BC.P && BC.P.theme) || 'city';
+function pine(x, y, s = 1, c = '#4f8a5f') { return `<g transform="translate(${x},${y}) scale(${s})"><rect x="-2" y="0" width="4" height="9" fill="#7a5a3f"/><path d="M0 -30 L12 -10 H6 L15 2 H-15 L-6 -10 H-12 Z" fill="${c}"/><path d="M0 -30 L12 -10 H6 L15 2 H0 Z" fill="rgba(0,0,0,.12)"/></g>`; }
+function rock(x, y, s = 1) { return `<g transform="translate(${x},${y}) scale(${s})"><path d="M-14 4 Q-12 -9 -2 -10 Q10 -11 14 4 Z" fill="#a9b2a8" stroke="#5c6b62" stroke-width="1.3"/><path d="M-6 -6 q4 -3 9 -1" stroke="#fff" stroke-width="1.5" fill="none" opacity=".6"/></g>`; }
+function mush(x, y, s = 1, c = '#C77D63') { return `<g transform="translate(${x},${y}) scale(${s})"><rect x="-3" y="-6" width="6" height="10" rx="2" fill="#f6eedc" stroke="#5c4a3a" stroke-width="1"/><path d="M-11 -5 Q0 -20 11 -5 Z" fill="${c}" stroke="#5c4a3a" stroke-width="1.2"/><circle cx="-4" cy="-10" r="1.8" fill="#fff"/><circle cx="4" cy="-8" r="1.5" fill="#fff"/></g>`; }
+function flower(x, y, c = '#E8B85C') { return `<g transform="translate(${x},${y})"><path d="M0 0 v8" stroke="#4f8a5f" stroke-width="1.5"/>${[0,72,144,216,288].map(a => `<circle cx="${Math.cos(a * Math.PI / 180) * 3.6}" cy="${Math.sin(a * Math.PI / 180) * 3.6}" r="2.8" fill="${c}"/>`).join('')}<circle r="2" fill="#fff6d6"/></g>`; }
+function puff(x, y, s = 1, o = 1) { return `<g transform="translate(${x},${y}) scale(${s})" opacity="${o}"><ellipse cx="0" cy="0" rx="30" ry="12" fill="#fff"/><circle cx="-12" cy="-7" r="11" fill="#fff"/><circle cx="6" cy="-11" r="14" fill="#fff"/><circle cx="20" cy="-4" r="9" fill="#fff"/></g>`; }
+function bird(x, y, s = 1) { return `<path transform="translate(${x},${y}) scale(${s})" d="M-8 0 q4 -6 8 0 q4 -6 8 0" fill="none" stroke="#3d5a73" stroke-width="2" stroke-linecap="round"/>`; }
+function balloon(x, y, c = '#C77D63') { return `<g transform="translate(${x},${y})"><path d="M0 -26 C16 -26 18 -8 6 4 L-6 4 C-18 -8 -16 -26 0 -26 Z" fill="${c}" stroke="#243B53" stroke-width="1.4"/><path d="M0 -26 C6 -18 6 -4 2 4 M0 -26 C-6 -18 -6 -4 -2 4" stroke="#fff" stroke-width="1.4" fill="none" opacity=".7"/><path d="M-5 4 L-4 12 M5 4 L4 12" stroke="#5c4a3a" stroke-width="1"/><rect x="-5" y="12" width="10" height="7" rx="1.5" fill="#b07a4f" stroke="#5c4a3a" stroke-width="1"/></g>`; }
+function leafBoat() { return `<g><path d="M-16 0 Q0 -10 16 0 Q0 7 -16 0 Z" fill="#7fb08a" stroke="#2f5d43" stroke-width="1.3"/><path d="M-12 0 H12" stroke="#2f5d43" stroke-width="1"/><path d="M0 -1 V-16 L9 -6 Z" fill="#fff8e6" stroke="#5c4a3a" stroke-width="1"/></g>`; }
+function wave(x, y, s = 1) { return `<path transform="translate(${x},${y}) scale(${s})" d="M-14 0 q3.5 -5 7 0 t7 0 t7 0 t7 0" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity=".8"/>`; }
+function fish(x, y, c = '#E8B85C', f) { return `<g transform="translate(${x},${y}) ${f ? 'scale(-1,1)' : ''}"><path d="M-10 0 Q0 -8 10 0 Q0 8 -10 0 Z" fill="${c}" stroke="#24405E" stroke-width="1"/><path d="M10 0 l6 -5 v10 z" fill="${c}" stroke="#24405E" stroke-width="1"/><circle cx="-5" cy="-1" r="1.2" fill="#24405E"/></g>`; }
+function sailboat(c = '#C77D63') { return `<g><path d="M-14 0 H14 L9 7 H-9 Z" fill="#8a5a3f" stroke="#24405E" stroke-width="1.2"/><path d="M0 0 V-22" stroke="#24405E" stroke-width="1.4"/><path d="M1 -21 L13 -3 H1 Z" fill="#fff" stroke="#24405E" stroke-width="1"/><path d="M-1 -18 L-10 -3 H-1 Z" fill="${c}" stroke="#24405E" stroke-width="1"/></g>`; }
+function palm(x, y, s = 1) { return `<g transform="translate(${x},${y}) scale(${s})"><path d="M0 0 Q2 -14 -2 -26" stroke="#8a6a4f" stroke-width="3" fill="none"/>${[[-14, -22], [12, -24], [-10, -32], [10, -32]].map(([a, b]) => `<path d="M-2 -26 Q${a / 2} ${b - 6} ${a} ${b}" stroke="#4f8a5f" stroke-width="4" fill="none" stroke-linecap="round"/>`).join('')}</g>`; }
+/* sea node: small island with a lighthouse / hut */
+function islet(x, y, col, big) {
+  const s = big ? 1.15 : 1;
+  return `<g transform="translate(${x},${y}) scale(${s})"><ellipse cx="0" cy="4" rx="66" ry="14" fill="#7fc3dc" opacity=".6"/>
+   <path d="M-56 2 Q-40 -18 0 -20 Q40 -18 56 2 Q30 10 0 10 Q-30 10 -56 2 Z" fill="#f1dca7" stroke="#b8975a" stroke-width="2"/>
+   <path d="M-40 -8 Q-20 -22 10 -20 Q30 -18 42 -8 Q10 -12 -40 -8 Z" fill="#8cc097"/>
+   ${palm(-36, -10, .8)}
+   <path d="M-2 -18 L2 -70 H22 L26 -18 Z" fill="#fffaf0" stroke="#24405E" stroke-width="2"/>
+   <path d="M0 -34 H24 M1 -50 H25" stroke="${col}" stroke-width="7"/>
+   <rect x="2" y="-82" width="20" height="12" rx="2" fill="#ffe7a3" stroke="#24405E" stroke-width="1.6"/>
+   <path d="M0 -82 L12 -94 L24 -82 Z" fill="${col}" stroke="#24405E" stroke-width="1.6"/>
+   <rect x="8" y="-30" width="8" height="12" rx="2" fill="#24405E"/>
+   ${wave(-44, 12, .8)}${wave(40, 14, .8)}</g>`;
+}
+/* forest node: a cabin under a big tree */
+function cabin(x, y, col, big) {
+  const s = big ? 1.15 : 1;
+  return `<g transform="translate(${x},${y}) scale(${s})"><ellipse cx="0" cy="2" rx="58" ry="8" fill="rgba(30,60,40,.2)"/>
+   <rect x="22" y="-70" width="8" height="70" fill="#7a5a3f"/>
+   <circle cx="26" cy="-84" r="28" fill="#5e9b6c"/><circle cx="8" cy="-74" r="18" fill="#4f8a5f"/><circle cx="44" cy="-70" r="17" fill="#6eab7b"/>
+   <rect x="-42" y="-44" width="60" height="44" rx="3" fill="#c99a6b" stroke="#4a3527" stroke-width="2"/>
+   ${[-36,-28,-20,-12].map(yy => `<path d="M-42 ${yy} h60" stroke="#a87a50" stroke-width="1.4"/>`).join('')}
+   <path d="M-50 -42 L-12 -66 L26 -42 Z" fill="${col}" stroke="#4a3527" stroke-width="2" stroke-linejoin="round"/>
+   <rect x="-20" y="-24" width="14" height="24" rx="2" fill="#6b4a33" stroke="#4a3527" stroke-width="1.3"/>
+   <rect x="2" y="-34" width="11" height="11" rx="1.5" fill="#fff3c4" stroke="#4a3527" stroke-width="1.3"/>
+   <rect x="-37" y="-34" width="11" height="11" rx="1.5" fill="#fff3c4" stroke="#4a3527" stroke-width="1.3"/></g>`;
+}
+/* sky node: floating garden island */
+function island(x, y, col, big) {
+  const s = big ? 1.15 : 1;
+  return `<g transform="translate(${x},${y}) scale(${s})">
+   <path d="M-56 -8 Q-50 30 -10 46 Q0 52 10 44 Q48 28 56 -8 Z" fill="#b08a6a" stroke="#6b4f3a" stroke-width="2"/>
+   <path d="M-30 10 q10 8 20 4 M8 24 q10 -2 16 -10" stroke="#8a6a4f" stroke-width="2" fill="none"/>
+   <ellipse cx="0" cy="-8" rx="58" ry="12" fill="#8cc097" stroke="#4f8a5f" stroke-width="2"/>
+   <path d="M-34 -20 h36 v-26 h-36 z" fill="#fffaf0" stroke="#243B53" stroke-width="1.8"/>
+   <path d="M-38 -46 Q-16 -66 6 -46 Z" fill="${col}" stroke="#243B53" stroke-width="1.8"/>
+   <rect x="-21" y="-34" width="10" height="14" rx="2" fill="${col}" stroke="#243B53" stroke-width="1.2"/>
+   <path d="M-6 -40 h6 v6 h-6z" fill="#cfe6f7" stroke="#243B53" stroke-width="1"/>
+   <path d="M16 -14 Q30 -38 44 -14" fill="none" stroke="#4f8a5f" stroke-width="3"/>
+   ${flower(22, -22, '#E8B85C')}${flower(34, -26, '#C77D63')}${flower(44, -18, '#fff')}${flower(-46, -16, '#E8B85C')}
+   <path d="M-8 46 q-2 10 3 16 M12 42 q4 9 0 15" stroke="#6eab7b" stroke-width="2" fill="none"/></g>`;
+}
+function thDeco(i, x, y) {
+  const th = THEME(); if (th === 'city') return deco(i, x, y);
+  const ox = x < 200 ? 330 : 70, k = i % 5;
+  if (th === 'forest') {
+    if (k === 0) return pine(ox - 18, y - 4) + pine(ox + 14, y + 8, .8, '#3f7a52') + mush(ox + 2, y + 22, .8);
+    if (k === 1) return rock(ox - 10, y + 6) + rock(ox + 14, y + 14, .7) + flower(ox - 26, y - 10, '#E8B85C') + flower(ox + 24, y - 14, '#fff');
+    if (k === 2) return pine(ox, y - 6, 1.1, '#5e9b6c') + mush(ox - 22, y + 14, .9, '#E8B85C') + mush(ox + 20, y + 16, .7);
+    if (k === 3) return `<g transform="translate(${ox},${y - 10})"><ellipse rx="22" ry="8" fill="#9ccfdb" stroke="#4d8ea3" stroke-width="1.3"/><path d="M-6 -2 q6 -5 12 0" stroke="#fff" stroke-width="1.5" fill="none"/></g>` + pine(ox + 28, y + 10, .7) + flower(ox - 26, y + 8, '#C77D63');
+    return pine(ox - 20, y, .9, '#3f7a52') + pine(ox + 6, y - 14, 1) + pine(ox + 26, y + 6, .75, '#5e9b6c');
+  }
+  if (th === 'sea') {
+    if (k === 0) return fish(ox - 14, y - 6) + fish(ox + 16, y + 10, '#C77D63', 1) + wave(ox, y + 26);
+    if (k === 1) return `<g transform="translate(${ox},${y + 6})">${sailboat('#438C83')}</g>` + bird(ox + 20, y - 30, .8) + wave(ox - 20, y + 20);
+    if (k === 2) return `<g transform="translate(${ox},${y})"><ellipse rx="26" ry="8" fill="#f1dca7" stroke="#b8975a" stroke-width="1.4"/></g>` + palm(ox + 4, y - 2, .9) + wave(ox - 24, y + 18);
+    if (k === 3) return `<g transform="translate(${ox},${y - 4})"><path d="M-6 10 V-6 H6 V10 Z" fill="#C77D63" stroke="#24405E" stroke-width="1.2"/><path d="M-8 -6 H8 L0 -16 Z" fill="#fff" stroke="#24405E" stroke-width="1.2"/><path d="M-6 2 H6" stroke="#fff" stroke-width="3"/></g>` + wave(ox + 20, y + 12) + fish(ox - 22, y + 18, '#9b7fd1');
+    return wave(ox - 10, y - 10) + wave(ox + 14, y + 6) + bird(ox, y - 36, .9) + bird(ox + 18, y - 28, .7);
+  }
+  if (k === 0) return puff(ox, y - 16, .9) + bird(ox + 22, y - 44, .9) + bird(ox + 38, y - 36, .7);
+  if (k === 1) return balloon(ox, y - 10, '#E8B85C') + puff(ox + 14, y + 26, .6, .9);
+  if (k === 2) return puff(ox - 8, y + 4, 1.1) + `<g transform="translate(${ox + 18},${y - 34})"><path d="M0 -10 L9 0 L0 12 L-9 0 Z" fill="#C77D63" stroke="#243B53" stroke-width="1.2"/><path d="M0 12 q6 10 -2 18 q-6 6 2 14" stroke="#243B53" stroke-width="1" fill="none"/></g>`;
+  if (k === 3) return balloon(ox - 6, y - 16, '#438C83') + bird(ox + 26, y + 10, .8);
+  return puff(ox, y - 6, .8) + puff(ox - 18, y + 22, .55, .85) + bird(ox - 20, y - 36, .8);
+}
+function thSign(sec, x, y) {
+  const th = THEME(); if (th === 'city') return secSign(sec, x, y);
+  const lines = wrap(tx(sec), 18).slice(0, 3), h = 26 + lines.length * 14;
+  const word = `<text y="${th === 'sea' ? 20 : 16}" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="10.5" fill="${th === 'sky' || th === 'sea' ? '#3d5a73' : '#fff'}" letter-spacing=".5">${esc(tx(BC.P.sectionWord)).toUpperCase()} ${sec.n}</text>`;
+  const txt = lines.map((l, j) => `<text y="${31 + j * 14}" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="11.5" fill="${th === 'sky' || th === 'sea' ? '#243B53' : '#fff'}">${esc(l)}</text>`).join('');
+  if (th === 'forest') return `<g transform="translate(${x},${y - 46})"><rect x="-3" y="${h - 6}" width="7" height="40" fill="#6b4a33"/>
+   <path d="M-66 2 L60 0 L70 ${h / 2} L60 ${h} L-66 ${h - 2} Z" fill="#a8754c" stroke="#4a3527" stroke-width="1.6"/><path d="M-60 ${h / 3} h110 M-60 ${2 * h / 3} h112" stroke="#8f6140" stroke-width="1"/>${word}${txt}</g>`;
+  if (th === 'sea') return `<g transform="translate(${x},${y - 46})"><rect x="-3" y="${h - 6}" width="6" height="40" fill="#8a5a3f"/><path d="M-64 0 H64 V${h} H-64 Z" fill="#fffaf0" stroke="${SECCOL[sec.n]}" stroke-width="3" rx="6"/><path d="M-64 6 H64" stroke="${SECCOL[sec.n]}" stroke-width="5"/>${word.replace('#3d5a73', '#24405E')}${txt}</g>`;
+  return `<g transform="translate(${x},${y - 46})">${puff(0, h - 2, 2.4, .95)}<rect x="-62" y="0" width="124" height="${h}" rx="${h / 2}" fill="#fff" stroke="${SECCOL[sec.n]}" stroke-width="2.5"/>${word}${txt}</g>`;
+}
+function thNode(x, y, c, kind, col, big) {
+  const th = THEME();
+  return th === 'sea' ? islet(x, y - 6, col, big) : th === 'forest' ? cabin(x, y, col, big) : th === 'sky' ? island(x, y - 14, col, big) : building(x, y, c, kind, col, big);
+}
+Object.defineProperty(IC, 'coin', {get() { const th = THEME(); const inner = th === 'sea' ? '<path d="M12 6 Q18 8 17 14 Q12 18 7 14 Q6 8 12 6 Z" fill="#fff3e0" stroke="#243B53" stroke-width=".8"/><path d="M12 7 V16 M9 8 L10 16 M15 8 L14 16" stroke="#C77D63" stroke-width=".8"/>' : th === 'forest' ? '<path d="M12 6 Q18 9 15 16 Q11 18 8 14 Q7 9 12 6 Z" fill="#4f8a5f"/><path d="M9 16 L14 9" stroke="#fff" stroke-width="1"/>' : th === 'sky' ? '<path d="M12 6.5l1.7 3.6 3.9.4-2.9 2.6.8 3.9L12 15l-3.5 2 .8-3.9-2.9-2.6 3.9-.4z" fill="#fff8e0" stroke="#243B53" stroke-width=".8"/>' : '<text x="12" y="16.5" text-anchor="middle" font-size="11" font-weight="800" fill="#243B53" font-family="Nunito">B</text>';
+  return `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#E8B85C" stroke="#243B53" stroke-width="1.5"/>${inner}</svg>`; }});
+let GID = 0;
+function thGround(W, H, d, rx = 0) {
+  const th = THEME(), gid = 'g' + (++GID);
+  if (th === 'forest') return `<defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#cfe5c6"/><stop offset="1" stop-color="#b9d8ae"/></linearGradient></defs>
+   <rect width="${W}" height="${H}" rx="${rx}" fill="url(#${gid})"/>
+   <path d="${d}" fill="none" stroke="#a5c9a0" stroke-width="58" stroke-linecap="round"/>
+   <path d="${d}" fill="none" stroke="#6fb3c9" stroke-width="40" stroke-linecap="round"/>
+   <path d="${d}" fill="none" stroke="#9fd3e2" stroke-width="28" stroke-linecap="round"/>
+   <path d="${d}" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="4 18" opacity=".85"><animate attributeName="stroke-dashoffset" from="0" to="-44" dur="2.5s" repeatCount="indefinite"/></path>`;
+  if (th === 'sea') return `<defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a9dcef"/><stop offset=".6" stop-color="#8fd0e8"/><stop offset="1" stop-color="#7cc3df"/></linearGradient></defs>
+   <rect width="${W}" height="${H}" rx="${rx}" fill="url(#${gid})"/>
+   <path d="${d}" fill="none" stroke="#bfe8f5" stroke-width="34" stroke-linecap="round" opacity=".7"/>
+   <path d="${d}" fill="none" stroke="#ffffff" stroke-width="3" stroke-dasharray="1 12" stroke-linecap="round"><animate attributeName="stroke-dashoffset" from="0" to="-26" dur="2s" repeatCount="indefinite"/></path>`;
+  if (th === 'sky') return `<defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#bfe0f5"/><stop offset=".5" stop-color="#dcefff"/><stop offset="1" stop-color="#f3e9f7"/></linearGradient></defs>
+   <rect width="${W}" height="${H}" rx="${rx}" fill="url(#${gid})"/>
+   <circle cx="${W - 46}" cy="46" r="24" fill="#ffe7a3"/><circle cx="${W - 46}" cy="46" r="34" fill="#ffe7a3" opacity=".35"/>
+   <path d="${d}" fill="none" stroke="#ffffff" stroke-width="44" stroke-linecap="round" opacity=".75"/>
+   <path d="${d}" fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round"/>
+   <path d="${d}" fill="none" stroke="#f2c9d6" stroke-width="3" stroke-dasharray="2 14" stroke-linecap="round"/>`;
+  return `<rect width="${W}" height="${H}" rx="${rx}" fill="#e7efe7"/>
+   <path d="${d}" fill="none" stroke="#b8c4cc" stroke-width="40" stroke-linecap="round"/>
+   <path d="${d}" fill="none" stroke="#cdd6dc" stroke-width="32" stroke-linecap="round"/>
+   <path d="${d}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="10 12"/>`;
+}
+function thMover(d) {
+  const th = THEME();
+  const g = th === 'sea' ? sailboat('#C77D63') : th === 'forest' ? leafBoat() : th === 'sky' ? `<g transform="rotate(90)">${balloon(0, 0, '#C77D63')}</g>` : car(0, 0, '#438C83');
+  return `<g>${g}<animateMotion dur="${th === 'forest' ? 110 : 80}s" repeatCount="indefinite" rotate="${th === 'sky' || th === 'sea' ? '0' : 'auto'}" path="${d}"/></g>`;
+}
+function thSide(i, y) {
+  const th = THEME();
+  if (th === 'forest') return i % 2 ? pine(60, y - 2, .8) + pine(34, y + 16, .6, '#3f7a52') : pine(345, y, .8) + mush(370, y + 18, .7);
+  if (th === 'sea') return i % 2 ? wave(52, y) + fish(40, y + 20, '#E8B85C') : wave(350, y + 4) + `<g transform="translate(360,${y - 20})">${sailboat('#438C83')}</g>`;
+  if (th === 'sky') return i % 2 ? puff(52, y, .7) + bird(36, y - 30, .7) : puff(350, y + 4, .7) + bird(366, y - 26, .7);
+  return i % 2 ? tree(60, y - 6, .8) + tree(36, y + 14, .6) : tree(345, y - 4, .8) + tree(368, y + 16, .6);
+}
+const THWELCOME = {city: ['Welcome to Business City', 'Chào mừng đến Business City'], forest: ['Welcome to Science Forest', 'Chào mừng đến Khu rừng Khoa học'], sky: ['Welcome to Sky Garden', 'Chào mừng đến Khu vườn trên mây'], sea: ['Welcome to English Islands', 'Chào mừng đến Quần đảo Tiếng Anh']};
+
+function renderCity() {
+  const W = 400, step = 160, y0 = 200, N = BC.chapters.length, H = y0 + (N - 1) * step + 120;
+  const P = BC.chapters.map((c, i) => ({x: i % 2 ? 292 : 108, y: y0 + i * step}));
+  let d = `M200 70 C200 130 ${P[0].x} ${P[0].y - 80} ${P[0].x} ${P[0].y}`;
+  for (let i = 1; i < N; i++) d += ` C${P[i - 1].x} ${P[i - 1].y + 85} ${P[i].x} ${P[i].y - 85} ${P[i].x} ${P[i].y}`;
+  const firsts = Object.fromEntries(BC.sections.map(sc => [sc.ch[0] - 1, sc]));
+  const th = THEME(), wl = THWELCOME[th] || THWELCOME.city, hc = th === 'forest' ? '#2f5d43' : th === 'sky' ? '#3d6a8f' : th === 'sea' ? '#1f5f7a' : '#243B53';
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(BC.P.brand.name)} map"><defs><filter id="gray"><feColorMatrix type="saturate" values="0.15"/></filter></defs>
+   ${thGround(W, H, d)}
+   ${th === 'sky' ? puff(70, 120, .8, .9) + puff(330, 330, .6, .8) : th === 'sea' ? wave(60, 110) + wave(340, 300) + fish(330, 120, '#E8B85C', 1) : ''}
+   <g transform="translate(200,40)"><rect x="-122" y="-22" width="244" height="40" rx="${th === 'sky' ? 20 : 12}" fill="${hc}"/><text y="5" text-anchor="middle" fill="#F8F5EC" font-family="Fredoka" font-size="17">${L() === 'vi' ? wl[1] : wl[0]}</text></g>`;
+  BC.chapters.forEach((c, i) => { const ox = P[i].x < 200 ? 322 : 78; s += firsts[i] ? thSign(firsts[i], ox, P[i].y) : thDeco(i, P[i].x, P[i].y); });
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) s += thMover(d);
+  BC.chapters.forEach((c, i) => {
+    const {x, y} = P[i], sec = BC.sections.find(z => z.ch.includes(c.n)).n, col = SECCOL[sec];
+    const st = c.status, big = st === 'open';
+    const filt = st === 'closed' ? 'filter="url(#gray)" opacity=".8"' : st === 'soon' ? 'filter="url(#gray)" opacity=".55"' : '';
+    let title = wrap(tx(c), 23); if (title.length > 3) { title = title.slice(0, 3); title[2] += '…'; }
+    const sh = 16 + title.length * 14;
+    const label = st === 'open' ? t('open') : st === 'closed' ? t('closed') : t('soon');
+    s += `<g class="node" data-ch="${i}" tabindex="0" role="button" aria-label="Chapter ${c.code || c.n}: ${esc(c.en)} – ${esc(label)}" ${st === 'open' && (!c.pack || c.pack === BC.P.key) ? 'id="ch6node"' : ''}>
+     <g ${filt}>${thNode(x, y - 4, c, c.n === 6 ? 'tower' : (KIND[c.icon] || 'tower'), col, big)}
+      <circle cx="${x + (big ? 48 : 40)}" cy="${y - (big ? 84 : 70)}" r="${big ? 17 : 14}" fill="#F8F5EC" stroke="#243B53" stroke-width="1.6"/>${glyph(c.icon, x + (big ? 48 : 40) - (big ? 12 : 10), y - (big ? 84 : 70) - (big ? 12 : 10), big ? 24 : 20)}</g>
+     <g class="sign"><rect x="${x - 80}" y="${y + 6}" width="160" height="${sh}" rx="9" fill="#fff" stroke="${big ? '#438C83' : '#c9c2b0'}" stroke-width="${big ? 3 : 1.5}"/>
+      ${title.map((l, j) => `<text x="${x}" y="${y + 21 + j * 14}" text-anchor="middle" font-family="Nunito" font-weight="${j ? 700 : 800}" font-size="11.5" fill="#243B53">${j ? '' : (c.code || c.n) + ' · '}${esc(l)}</text>`).join('')}</g>
+     <g transform="translate(${x},${y + sh + 18})"><rect x="-42" y="-10" width="84" height="20" rx="10" fill="${big ? '#438C83' : st === 'closed' ? '#8a97a3' : '#e6dfcf'}"/>
+      ${!big ? glyph(st === 'closed' ? 'lock' : 'clock', -38, -8, 16) : ''}
+      <text x="${big ? 0 : 7}" y="4" text-anchor="middle" font-size="11" font-weight="800" fill="${st === 'soon' ? '#5d6b78' : '#fff'}" font-family="Nunito">${esc(label)}</text></g>
+     ${big && (!c.pack || c.pack === BC.P.key) ? `<g class="here"><g transform="translate(${x - 62},${y - 152})"><rect width="124" height="28" rx="14" fill="#E8B85C" stroke="#243B53" stroke-width="2"/><text x="62" y="19" text-anchor="middle" font-family="Fredoka" font-size="15" fill="#243B53">${esc(t('here'))}</text><path d="M56 28l6 9 6-9" fill="#E8B85C" stroke="#243B53" stroke-width="2" stroke-linejoin="round"/></g></g>` : ''}
+    </g>`;
+  });
+  s += `</svg>`;
+  const c6 = BC.chapters.find(c => c.status === 'open' && (!c.pack || c.pack === BC.P.key)), p = pct();
+  const others = BC.P.group ? BC.chapters.filter(c => c.status === 'open' && c.pack && c.pack !== BC.P.key && PACKS[c.pack]) : [];
+  s += `<div class="dock"><div><b>${chL()}: ${esc(tx(c6))}</b><div class="row"><span class="pbar" style="width:110px"><i style="width:${p}%"></i></span> ${p}% · ${mdoneN()}/${MIS.length} ${t('tasks')}</div></div>
+    <button class="btn gold" data-go="chapter-6">${p > 0 ? t('cont') : t('start')}</button>
+    ${others.map(c => { const q = (R.stats[c.pack] || {}).pct || 0; return `<div class="dock2"><b>${esc(tx(PACKS[c.pack].c6.label))}: ${esc(tx(c))}</b> <span class="muted">${q}%</span> <button class="btn sm ghost" data-ch="${BC.chapters.indexOf(c)}">${L() === 'vi' ? 'Chuyển sang' : 'Switch'} →</button></div>`; }).join('')}</div>
+    <p class="note">${tx(BC.P.mapNote)}</p>`;
+  $('#citymap').innerHTML = s;
+  const dl = new Date(DEADLINE + 'T23:59:59+07:00'), days = Math.ceil((dl - Date.now()) / 86400000);
+  const prog = TAB_KEYS.map(k => { const kk = PACKS[k].group && R.grp && PACKS[R.grp[PACKS[k].group]] ? R.grp[PACKS[k].group] : k; const v = kk === BC.P.key ? pct() : ((R.stats[kk] || {}).pct || 0); return `<span class="${v >= 100 ? 'ok' : ''}">${esc(tx(PACKS[k].groupName || PACKS[k].subject))} ${v}%</span>`; }).join('');
+  const dlTxt = L() === 'vi' ? `Hạn hoàn thành cả ${TAB_KEYS.length} môn: <b>04/01/2027</b> · ${days > 0 ? 'còn ' + days + ' ngày' : 'đã hết hạn'}` : `Finish all ${TAB_KEYS.length} subjects by <b>4 January 2027</b> · ${days > 0 ? days + ' days left' : 'deadline passed'}`;
+  $('#v-city .hero').innerHTML = `<h1>${esc(BC.P.brand.name)}</h1><p>${esc(BC.P.slogan || 'Learn. Build Your Future.')}</p><div class="deadline ${days <= 7 ? 'soon' : ''}">⏰ ${dlTxt}<div class="dlprog">${prog}</div></div><div class="subjtabs" role="group" aria-label="Subject">${TAB_KEYS.map(k => `<button data-subj="${k}" aria-pressed="${tabOn(k)}">${gsvg(PACKS[k].icon || 'book', 'sico')}${esc(tx(PACKS[k].groupName || PACKS[k].subject))}</button>`).join('')}</div>`;
+}
+
+/* ================= chapter 6 mission street ================= */
+function ring(p) { const r = 30, c = 2 * Math.PI * r; return `<svg class="ring" viewBox="0 0 74 74" aria-label="${p}%"><circle cx="37" cy="37" r="${r}" fill="#fff" stroke="#e8e2d2" stroke-width="9"/><circle cx="37" cy="37" r="${r}" fill="none" stroke="#438C83" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c * p / 100} ${c}" transform="rotate(-90 37 37)"/><text x="37" y="43" text-anchor="middle" font-family="Fredoka" font-size="18" fill="#243B53">${p}%</text></svg>`; }
+function nextMission() { for (const m of MIS) if (!S.md[m.n]) return m; return MIS[MIS.length - 1]; }
+const BLDS = [{k:'shop',c:10},{k:'retail',c:30},{k:'office',c:60},{k:'warehouse',c:100},{k:'factory',c:150},{k:'hq',c:220}];
+function skyline() {
+  const w = 360, h = 130, th = THEME();
+  if (th !== 'city') {
+    let s = `<svg class="skyline" viewBox="0 0 ${w} ${h}" role="img" aria-label="${t('tycoon')}" style="background:${th === 'forest' ? 'linear-gradient(#e3f0dc,#f4f8ef)' : th === 'sea' ? 'linear-gradient(#cdeef8,#e9f8fc)' : 'linear-gradient(#d6ebfa,#f3f8fd)'}"><rect y="${h - 18}" width="${w}" height="18" fill="${th === 'forest' ? '#9cc68f' : th === 'sea' ? '#7cc3df' : '#fff'}"/>`;
+    BLDS.forEach((b, i) => { const own = S.own.includes(b.k), x = 37 + i * 58, sc = .7 + i * .22, by = h - 18;
+      if (!own) { s += `<circle cx="${x}" cy="${by - 14}" r="12" fill="none" stroke="#a9b3bb" stroke-width="1.5" stroke-dasharray="4 4"/>`; return; }
+      if (th === 'sea') { s += i < 2 ? `<ellipse cx="${x}" cy="${by - 2}" rx="${16 + i * 4}" ry="5" fill="#f1dca7" stroke="#b8975a"/>` + (i ? palm(x, by - 4, .8) : '') : i === 2 ? `<path d="M${x - 14} ${by} V${by - 16} H${x + 14} V${by} Z M${x - 17} ${by - 16} L${x} ${by - 28} L${x + 17} ${by - 16} Z" fill="#C77D63" stroke="#24405E"/>` : i === 3 ? `<path d="M${x - 22} ${by - 8} H${x + 22} M${x - 18} ${by - 8} V${by} M${x} ${by - 8} V${by} M${x + 18} ${by - 8} V${by}" stroke="#8a5a3f" stroke-width="3"/>` : i === 4 ? `<g transform="translate(${x},${by - 6})">${sailboat('#438C83')}</g>` : `<g transform="translate(${x - 12},${by + 2}) scale(.75)"><path d="M-2 0 L2 -70 H22 L26 0 Z" fill="#fffaf0" stroke="#24405E" stroke-width="2"/><path d="M0 -24 H24 M1 -46 H25" stroke="#C77D63" stroke-width="7"/><rect x="2" y="-82" width="20" height="12" fill="#ffe7a3" stroke="#24405E"/><path d="M0 -82 L12 -94 L24 -82 Z" fill="#C77D63" stroke="#24405E"/></g>`; return; }
+      s += th === 'forest' ? pine(x, by - 9 * sc, sc * 1.25, ['#7fb08a','#6eab7b','#5e9b6c','#4f8a5f','#3f7a52','#2f6a45'][i])
+        : `<g transform="translate(${x},${by})"><path d="M0 0 V-${20 + i * 12}" stroke="#4f8a5f" stroke-width="3"/><path d="M0 -${8 + i * 4} q-10 -4 -12 -12 q8 0 12 8" fill="#6eab7b"/>${flower(0, -(22 + i * 12), ['#f2c9d6','#E8B85C','#f5c542','#C77D63','#9b7fd1','#438C83'][i])}</g>`; });
+    return s + '</svg>';
+  }
+  let s = `<svg class="skyline" viewBox="0 0 ${w} ${h}" role="img" aria-label="${t('tycoon')}"><rect y="${h - 18}" width="${w}" height="18" fill="#cdd6dc"/>`;
+  BLDS.forEach((b, i) => {
+    const own = S.own.includes(b.k), x = 14 + i * 58, bh = 30 + i * 13, y = h - 18 - bh;
+    s += own ? `<rect x="${x}" y="${y}" width="46" height="${bh}" rx="4" fill="${['#C77D63','#E8B85C','#438C83','#8a97a3','#5b7fa3','#243B53'][i]}" stroke="#243B53" stroke-width="1.5"/>` + Array.from({length: Math.floor(bh / 14)}, (_, j) => `<rect x="${x + 8}" y="${y + 6 + j * 13}" width="10" height="6" fill="#DCE9DF"/><rect x="${x + 27}" y="${y + 6 + j * 13}" width="10" height="6" fill="#DCE9DF"/>`).join('')
+      : `<rect x="${x}" y="${y}" width="46" height="${bh}" rx="4" fill="none" stroke="#a9b3bb" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+  });
+  return s + '</svg>';
+}
+function renderCh6() {
+  const p = pct(), nm = nextMission();
+  const W = 400, step = 142, y0 = 120, H = y0 + (MIS.length - 1) * step + 110;
+  const P = MIS.map((m, i) => ({x: i % 2 ? 282 : 118, y: y0 + i * step}));
+  let d = `M200 30 C200 70 ${P[0].x} ${P[0].y - 70} ${P[0].x} ${P[0].y}`;
+  for (let i = 1; i < MIS.length; i++) d += ` C${P[i - 1].x} ${P[i - 1].y + 70} ${P[i].x} ${P[i].y - 70} ${P[i].x} ${P[i].y}`;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Missions">${THEME() === 'city' ? `<rect width="${W}" height="${H}" rx="22" fill="#e7efe7"/>
+   <path d="${d}" fill="none" stroke="#d9cfb8" stroke-width="30" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="8 10"/>` : thGround(W, H, d, 22)}`;
+  MIS.forEach((m, i) => {
+    const st = mstate(m.n), {x, y} = P[i];
+    const col = st.done ? '#2f8a5b' : st.unlocked ? (m.n === 6 ? '#E8B85C' : '#438C83') : '#b9b3a4';
+    s += thSide(i, y);
+    s += `<g class="node" data-mis="${m.n}" tabindex="0" role="button" aria-label="Mission ${m.n}: ${esc(mt(m.n))}">
+      <ellipse cx="${x}" cy="${y + 30}" rx="52" ry="9" fill="rgba(36,59,83,.15)"/>
+      <circle cx="${x}" cy="${y}" r="36" fill="#fff" stroke="${col}" stroke-width="6"/>
+      ${glyph(st.unlocked || st.done ? m.icon : 'lock', x - 20, y - 20, 40)}
+      ${st.done ? glyph('check', x + 18, y - 40, 24) : ''}
+      <rect x="${x - 82}" y="${y + 42}" width="164" height="26" rx="13" fill="${st.unlocked ? '#243B53' : '#c9c2b0'}"/>
+      <text x="${x}" y="${y + 59}" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="12" fill="#fff">${m.n}. ${esc(mt(m.n))}</text>
+      ${!st.done && st.unlocked && m.n === nm.n ? `<g class="here"><g transform="translate(${x - 34},${y - 74})"><rect width="68" height="24" rx="12" fill="#E8B85C" stroke="#243B53" stroke-width="2"/><text x="34" y="17" text-anchor="middle" font-family="Fredoka" font-size="13" fill="#243B53">START</text></g></g>` : ''}
+    </g>`;
+  });
+  s += '</svg>';
+  const list = MIS.map(m => { const st = mstate(m.n); const lbl = st.done ? `${t('done')} · ${S.md[m.n].score}%` : !st.unlocked ? t('locked') : `${Math.round(st.frac * 100)}%`;
+    return `<li class="${st.done ? 'done' : st.unlocked ? '' : 'lock'}">${gsvg(st.unlocked || st.done ? m.icon : 'lock', 'mico')}<div><b>${m.n}. ${esc(mt(m.n))}</b><br><small class="muted">${esc(tx(m.d))}</small></div><span class="st">${lbl}</span></li>`; }).join('');
+  $('#v-ch6').innerHTML = `
+   <div class="ch6head"><button class="btn ghost sm" data-go="city">← ${t('back')}</button></div>
+   <div class="ch6head">${ring(p)}<div class="grow"><h1>${chL()}: ${esc(tx(BC.c6.title))}</h1><div class="muted" style="font-weight:700">${BC.c6.pages} · ${mdoneN()}/${MIS.length} ${t('tasks')}</div></div>
+    <button class="btn gold" data-mis="${nm.n}">${p ? t('cont') : t('start')} → ${esc(mt(nm.n))}</button></div>
+   <div class="mgrid"><div class="street">${s}</div>
+    <div><div class="mcard"><h3>${t('missions')}</h3><ul class="mlist">${list}</ul></div>
+     <div class="mcard"><h3>${t('tycoon')}</h3>${skyline()}<p class="muted" style="margin:.5em 0">${IC.coin.replace('<svg', '<svg width="18" height="18" style="vertical-align:-4px"')} ${S.coins} ${t('coins')}</p><button class="btn sm" data-modal="tycoon">${t('tycoon')} →</button></div></div></div>`;
+}
+
+/* ================= learning page ================= */
+function chipSrc(q) {
+  const qq = qt(q);
+  if (q.src === 'Coursebook') return `<span class="chip cb">${t('src_cb')} ${t('p')} ${esc(q.pg)}${q.qn ? ' · ' + esc(q.qn) : ''}</span>`;
+  if (q.src === 'Workbook') return `<span class="chip wb">${t('src_wb')} ${t('p')} ${esc(q.pg)}${q.qn ? ' · ' + esc(q.qn) : ''}</span>`;
+  if (q.src && q.src !== 'App-written') return `<span class="chip wb">${esc(q.src)} ${t('p')} ${esc(q.pg)}${q.qn ? ' · ' + esc(q.qn) : ''}</span>`;
+  return `<span class="chip app">${t('src_app')}</span>`;
+}
+function metaChips(q) {
+  const s = SUB[q.sub];
+  return `<div class="meta">${chipSrc(q)}<span class="chip">${sn(s.id)} ${esc(tx(s))}</span><span class="chip">${T[L()].skill[q.skill] || ''}</span><span class="chip">${T[L()].diff[q.diff] || ''}</span>${q.marks ? `<span class="chip">${q.marks} ${t('marks')}</span>` : ''}</div>`;
+}
+function hintsHtml(q, key) {
+  const n = S.ans[key]?.hn || 0, H = qt(q).h || [];
+  return `<div class="hints">${[0,1,2].map(i => `<button class="btn ghost sm" data-act="hint" data-k="${key}" data-i="${i}" ${i > n ? 'disabled' : ''} ${i < n ? 'aria-pressed="true"' : ''}>${t('hint')} ${i + 1}</button>`).join('')}</div>${H.slice(0, n).map((h, i) => `<div class="hint"><b>${t('hint')} ${i + 1}:</b> ${h}</div>`).join('')}`;
+}
+function caseBox(q, open) { const a = BC.acts[q.act]; if (!a || !tx(a)) return ''; return `<details class="ans" ${open ? 'open' : ''}><summary>${t('caseLbl')}: ${esc(a.label)}${a.title ? ' – ' + esc(a.title) : ''}</summary><div>${biO(a)}</div></details>`; }
+function qCard(q, ctx = '') {
+  const key = ctx ? ctx + ':' + q.id : q.id, st = S.ans[key] || {}, Q = qt(q);
+  let body = '';
+  const stem = Q.q ? `<div class="stem">${Q.q}</div>` : (BC.acts[q.act] ? `<div class="stem">${tx(BC.acts[q.act])}</div>` : '');
+  if (q.type === 'mcq' || q.type === 'tf') {
+    body = `<div class="opts">${Q.o.map((o, i) => { const right = st.c && i === q.ans, wrong = (st.w || []).includes(i);
+      return `<button class="opt ${right ? 'right' : ''} ${wrong ? 'wrong' : ''}" data-act="opt" data-k="${key}" data-i="${i}" ${st.c || wrong ? 'disabled' : ''}><span class="k">${String.fromCharCode(65 + i)}</span><span>${o}</span></button>`; }).join('')}</div>`;
+    if (st.c) body += `<div class="fb ok"><b class="v">${st.f ? t('correct') : t('correct2')}</b> ${qbi(q, 'e')}</div>`;
+    else if (st.lw != null) body += `<div class="fb no"><b class="v">${t('incorrect')}.</b> ${Q.w && Q.w[st.lw] ? qbiA(q, 'w', st.lw) + ' ' : ''}${t('tryAgain')}</div>`;
+  } else if (q.type === 'multi') {
+    const sel = TMP.sel[key] || [];
+    body = `<div class="opts">${Q.o.map((o, i) => { const right = st.c && q.ans.includes(i);
+      return `<button class="opt ${right ? 'right' : ''} ${sel.includes(i) && !st.c ? 'sel' : ''}" data-act="mopt" data-k="${key}" data-i="${i}" aria-pressed="${sel.includes(i)}" ${st.c ? 'disabled' : ''}><span class="k">${sel.includes(i) || right ? '✓' : ''}</span><span>${o}</span></button>`; }).join('')}</div>
+      ${st.c ? '' : `<div style="margin-top:10px"><button class="btn sm" data-act="mcheck" data-k="${key}">${t('check')}</button></div>`}`;
+    if (st.c) body += `<div class="fb ok"><b class="v">${st.f ? t('correct') : t('correct2')}</b> ${qbi(q, 'e')}</div>`;
+    else if (st.lw != null) body += `<div class="fb no"><b class="v">${t('incorrect')}.</b> ${st.lw} ${L() === 'vi' ? 'lựa chọn chưa đúng hoặc còn thiếu.' : 'choice(s) wrong or missing.'} ${t('tryAgain')}</div>`;
+  } else if (q.type === 'fill' || q.type === 'calc') {
+    const pre = q.unit === '$' ? '<b>$</b>' : '', post = q.unit && q.unit !== '$' ? `<b>${esc(q.unit)}</b>` : '';
+    body = `<div class="inrow">${pre}<input data-act="inp" data-k="${key}" value="${esc(st.val || '')}" ${st.c ? 'disabled' : ''} class="${st.c ? 'ok' : st.lw != null ? 'no' : ''}" inputmode="${q.type === 'calc' ? 'decimal' : 'text'}" aria-label="${t('yourAns')}" autocomplete="off">${post}${st.c ? '' : `<button class="btn sm" data-act="inpchk" data-k="${key}">${t('check')}</button>`}</div>`;
+    if (st.c) body += `<div class="fb ok"><b class="v">${st.f ? t('correct') : t('correct2')}</b> ${qbi(q, 'e')}</div>`;
+    else if (st.lw != null) body += `<div class="fb no"><b class="v">${t('incorrect')}.</b> ${t('tryAgain')}</div>`;
+  } else if (q.type === 'match') {
+    const R = q.rows[L()], C = q.choices[L()];
+    body = R.map((r, i) => { const rr = st.r?.[i] || {}; return `<div class="mrow"><div>${r}</div><select data-act="msel" data-k="${key}" data-i="${i}" class="${rr.ok ? 'ok' : rr.v != null ? 'no' : ''}" ${rr.ok ? 'disabled' : ''} aria-label="${esc(r)}"><option value="">${t('pick')}</option>${C.map((c, j) => `<option value="${j}" ${rr.v === j ? 'selected' : ''}>${c}</option>`).join('')}</select><span aria-hidden="true">${rr.ok ? gsvg('check') : ''}</span></div>`; }).join('');
+    if (st.c) body += `<div class="fb ok"><b class="v">${st.f ? t('correct') : t('correct2')}</b> ${qbi(q, 'e')}</div>`;
+  } else if (q.type === 'sort') {
+    const I = q.items[L()], B = q.buckets[L()], placed = st.r || {}, sel = TMP.sortSel[key];
+    body = `<div class="sortbox"><div class="pool" data-pool="${key}">${I.map((it, i) => placed[i]?.ok ? '' : `<button class="${sel === i ? 'sel' : ''}" data-act="chip" data-k="${key}" data-i="${i}" draggable="true">${it}</button>`).join('') || `<span class="muted">✓</span>`}</div>
+      <div class="bkts">${B.map((b, j) => `<div class="bkt" data-act="bkt" data-k="${key}" data-j="${j}" role="button" tabindex="0"><h5>${b}</h5><div class="in">${I.map((it, i) => placed[i]?.ok && q.ans[i] === j ? `<span>${it}</span>` : '').join('')}</div></div>`).join('')}</div></div>`;
+    if (st.c) body += `<div class="fb ok"><b class="v">${st.f ? t('correct') : t('correct2')}</b> ${qbi(q, 'e')}</div>`;
+    else if (st.lw != null) body += `<div class="fb no"><b class="v">${t('incorrect')}.</b> ${t('tryAgain')}</div>`;
+  } else if (q.type === 'struct') {
+    const showM = TMP.model[key], chk = st.sc || [];
+    const items = [...(Q.ms || []), ...T[L()].chkGeneric];
+    body = `<div class="struct"><textarea data-act="txt" data-k="${key}" aria-label="${t('yourAns')}" placeholder="${t('yourAns')}…">${esc(st.text || '')}</textarea>
+      <p class="muted" style="font-size:14px;margin:6px 0">${t('noAutoMark')}</p>
+      <button class="btn ghost sm" data-act="model" data-k="${key}">${showM ? t('hideModel') : t('showModel')}</button>
+      ${showM ? `<div class="model"><b>${t('model')}</b>${biBlock(q.e.model, q.v.model)}</div><div><b>${t('ms')}</b><ul class="ms">${msBi(q)}</ul></div>
+        <div class="selfchk"><b>${t('selfchk')}</b>${items.map((m, i) => `<label><input type="checkbox" data-act="sc" data-k="${key}" data-i="${i}" ${chk.includes(i) ? 'checked' : ''}> <span>${m}</span></label>`).join('')}</div>
+        <button class="btn sm" data-act="selfsave" data-k="${key}">${st.done ? '✓ ' + t('selfDone') : t('saveSelf')}</button>` : ''}
+      ${st.done ? ` <span class="donechip">✓ ${t('selfDone')} (${chk.length}/${items.length})</span>` : ''}</div>`;
+  }
+  return `<article class="q ${itemDone(q, key) ? 'ok' : ''}" id="q-${key.replace(':', '-')}" data-q="${q.id}" data-key="${key}">${metaChips(q)}${ctx === 'r' ? caseBox(q) : ''}${stem}${body}${hintsHtml(q, key)}</article>`;
+}
+function refreshCard(key) {
+  const q = QBY[key.includes(':') ? key.split(':')[1] : key], ctx = key.includes(':') ? key.split(':')[0] : '';
+  const el = document.getElementById('q-' + key.replace(':', '-'));
+  if (el) el.outerHTML = qCard(q, ctx);
+  const before = mdoneN(); checkMissions(); save(); renderHeader();
+  if (mdoneN() !== before) rerenderKeep(); else refreshMstats();
+}
+function refreshMstats() {
+  $$('[data-mstat]').forEach(e => e.outerHTML = mstatHtml(+e.dataset.mstat));
+  $$('[data-ceo]').forEach(e => e.outerHTML = ceoHtml());
+  $$('[data-weak]').forEach(e => e.outerHTML = weakHtml());
+  $$('[data-bossbox]').forEach(e => e.outerHTML = bossHead());
+}
+function mstatHtml(n) {
+  const st = mstate(n), sc = Math.round(st.score * 100);
+  let fail = '';
+  if (n !== 7 && !st.done && st.allAns && st.extra && st.score < .7) {
+    const subs = [...new Set(qOf(n).filter(q => isAuto(q) && itemScore(q) < 1).map(q => q.sub))];
+    fail = `<div style="flex-basis:100%"><div class="fb no">${t('need70')} ${t('reviewSubs')} ${subs.map(s => `<a href="#" data-jump="sub-${s}">${sn(s)} ${esc(tx(SUB[s]))}</a>`).join(', ')}</div><button class="btn sm" data-act="retry" data-n="${n}" style="margin-top:8px">${t('retry')}</button></div>`;
+  }
+  return `<div class="mstat" data-mstat="${n}">${gsvg(MIS[n - 1].icon, 'mico')}<span>${mt(n)}</span><span class="pbar"><i style="width:${Math.round(st.frac * 100)}%"></i></span><span>${st.answered}/${st.total} ${t('answered')}</span><span>${t('score')}: ${sc}%</span>${st.done ? `<span class="donechip">✓ ${t('passed')}</span>` : ''}${fail}</div>`;
+}
+const lockCard = n => `<div class="lockcard">${gsvg('lock', 'mico')}<br>${t('lockMsg', {n: n - 1})}</div>`;
+
+function figure(id) {
+  if (BC.figs && BC.figs[id]) return BC.figs[id](L());
+  if (id === 'f61') { const f = L() === 'vi' ? ['Tiền (Money)','Ổn định công việc (Job security)','Thăng tiến (Promotion)','Đào tạo (Training)','Địa vị (Status)','Trách nhiệm (Responsibility)','Phúc lợi phụ (Fringe benefits)','Đa dạng nhiệm vụ (Variety of tasks)','Tình bạn (Friendship)','Nơi làm việc sạch, an toàn (Clean and safe workplace)'] : ['Money','Job security','Promotion','Training','Status','Responsibility','Fringe benefits','Variety of tasks','Friendship','Clean and safe workplace'];
+    return `<figure class="fig"><div class="f61">${f.map(x => `<span>${x}</span>`).join('')}</div><figcaption>${t('figure')} 6.1 – ${L() === 'vi' ? 'Các yếu tố ảnh hưởng đến động lực làm việc' : 'Factors that influence motivation at work'} (Coursebook p. 72)</figcaption></figure>`; }
+  if (id === 'f62') { const f = L() === 'vi' ? ['Năng suất tăng','Ít vắng mặt','Ít nghỉ việc','Hàng hóa, dịch vụ chất lượng hơn','Cạnh tranh hơn'] : ['Improved productivity','Low rate of absenteeism','Low rate of labour turnover','Better quality goods and services','More competitive'];
+    const pts = f.map((x, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; return {x: 200 + Math.cos(a) * 140, y: 130 + Math.sin(a) * 92, s: x}; });
+    return `<figure class="fig"><svg viewBox="0 0 400 260" style="width:100%;max-width:560px;height:auto">${pts.map(p => `<line x1="200" y1="130" x2="${p.x}" y2="${p.y}" stroke="#c9c2b0" stroke-width="2"/>`).join('')}<circle cx="200" cy="130" r="48" fill="#438C83"/><text x="200" y="124" text-anchor="middle" fill="#fff" font-family="Fredoka" font-size="13">${L() === 'vi' ? 'Lợi ích của' : 'Benefits of a'}</text><text x="200" y="142" text-anchor="middle" fill="#fff" font-family="Fredoka" font-size="13">${L() === 'vi' ? 'NV có động lực' : 'motivated workforce'}</text>${pts.map(p => { const w = wrap(p.s, 16); return `<rect x="${p.x - 62}" y="${p.y - 18}" width="124" height="${w.length * 15 + 10}" rx="10" fill="#fff" stroke="#E8B85C" stroke-width="2"/>${w.map((l, j) => `<text x="${p.x}" y="${p.y - 2 + j * 15}" text-anchor="middle" font-size="12" font-weight="700" fill="#243B53">${esc(l)}</text>`).join('')}`; }).join('')}</svg><figcaption>${t('figure')} 6.2 (Coursebook p. 73)</figcaption></figure>`; }
+  if (id === 'f63') { const lv = L() === 'vi' ? MOv : MO, ds = L() === 'vi' ? ['Nước, thức ăn, nơi ở, quần áo, nghỉ ngơi','Sức khỏe & an toàn lao động, ổn định công việc','Tình bạn, được chấp nhận, thuộc về nhóm','Được tôn trọng, ghi nhận, địa vị','Phát huy hết tiềm năng'] : ['Water, food, shelter, clothing and rest','Health and safety at work, job security, free from threats','Friendship, accepted, belonging to a group','Respect, recognition for a job well done, status','Reaching one’s potential'];
+    const cols = ['#C77D63','#E8B85C','#438C83','#5b7fa3','#243B53'];
+    let s = '<svg viewBox="0 0 420 300" style="width:100%;max-width:560px;height:auto" role="img" aria-label="Maslow hierarchy">';
+    for (let i = 0; i < 5; i++) { const yb = 290 - i * 56, yt = yb - 56, wb = 400 - i * 72, wt = 400 - (i + 1) * 72; s += `<path d="M${210 - wb / 2} ${yb} L${210 - wt / 2} ${yt} L${210 + wt / 2} ${yt} L${210 + wb / 2} ${yb}z" fill="${cols[i]}" stroke="#fff" stroke-width="3"/>`;
+      s += `<text x="210" y="${yb - 32}" text-anchor="middle" fill="#fff" font-family="Fredoka" font-size="${i === 4 ? 11 : 14}">${esc(lv[i].split(' (')[0])}</text>`;
+      if (i < 4) s += `<text x="210" y="${yb - 14}" text-anchor="middle" fill="#fff" font-size="10.5">${esc(wrap(ds[i], 46)[0])}</text>`; }
+    s += '</svg>';
+    return `<figure class="fig">${s}<figcaption>${t('figure')} 6.3 – ${L() === 'vi' ? 'Tháp nhu cầu Maslow; đỉnh: ' + ds[4] : 'Maslow’s Hierarchy of Needs; top: ' + ds[4]} (Coursebook p. 74)</figcaption></figure>`; }
+  if (id === 't61') { const h = L() === 'vi' ? [['Yếu tố duy trì (Hygiene factors)','Yếu tố tạo động lực (Motivators)'],['Điều kiện làm việc','Bản thân công việc'],['Lương','Thăng tiến'],['Quan hệ với người khác','Trách nhiệm'],['Sự giám sát','Thành tựu'],['Chính sách và quản trị công ty','Ghi nhận thành tích']] : [['Hygiene factors','Motivators'],['Working conditions','The work itself'],['Salary or wage','Advancement'],['Relationships with others','Responsibility'],['Supervision','Achievement'],['Company policy and administration','Recognition of achievement']];
+    return `<figure class="fig"><table class="tbl"><tr><th>${h[0][0]}</th><th>${h[0][1]}</th></tr>${h.slice(1).map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table><figcaption>${t('table')} 6.1 – Herzberg (Coursebook p. 77)</figcaption></figure>`; }
+  if (id === 'f65') { const f = L() === 'vi' ? ['Nhân viên bất mãn và mất động lực','Yếu tố duy trì →','Không bất mãn nhưng chưa có động lực','Yếu tố tạo động lực →','Hài lòng và có động lực'] : ['Employees are dissatisfied and demotivated','Hygiene factors →','Employees are not dissatisfied but are not motivated','Motivators →','Employees are satisfied and motivated'];
+    return `<figure class="fig"><div class="flow"><div style="border-color:#b9533d">${f[0]}</div><div class="ar">${f[1]}</div><div style="border-color:#E8B85C">${f[2]}</div><div class="ar">${f[3]}</div><div style="border-color:#2f8a5b">${f[4]}</div></div><figcaption>${t('figure')} 6.5 (Coursebook p. 78)</figcaption></figure>`; }
+  if (id === 'f66') { const fin = ['hourly','salary','piecerate','commission','bonus','fringe','profitsharing'].map(i => VOC[i]), nf = L() === 'vi' ? ['Luân chuyển công việc','Mở rộng công việc','Làm giàu công việc','Vòng tròn chất lượng','Làm việc nhóm','Ủy quyền','Đào tạo','Cơ hội thăng tiến'] : ['Job rotation','Job enlargement','Job enrichment','Quality circles','Team working','Delegation','Training','Opportunities for promotion'];
+    return `<figure class="fig"><div class="advbox"><div class="a"><h4>${L() === 'vi' ? 'Phần thưởng tài chính' : 'Financial rewards'}</h4><ul>${fin.map(v => `<li>${L() === 'vi' ? v.vi + ' (' + v.t + ')' : v.t}</li>`).join('')}</ul></div><div class="d"><h4>${L() === 'vi' ? 'Phần thưởng phi tài chính' : 'Non-financial rewards'}</h4><ul>${nf.map(x => `<li>${x}</li>`).join('')}</ul></div></div><figcaption>${t('figure')} 6.6 (Coursebook p. 80)</figcaption></figure>`; }
+  return '';
+}
+function termsHtml(ids) { return `<div class="terms">${ids.map(i => { const v = VOC[i]; return `<div class="term"><b>${esc(v.t)} / ${esc(v.vi)}:</b> ${bi(esc(v.en), esc(v.vd))}<small>Key term · ${esc(v.src || 'Coursebook')}${v.p && v.p !== '–' ? ' p. ' + v.p : ''}</small></div>`; }).join('')}</div>`; }
+function ansSummary(q) {
+  const Q = qt(q);
+  if (q.type === 'mcq' || q.type === 'tf') return `<p><b>${qbiA(q, 'o', q.ans)}</b></p><p>${qbi(q, 'e')}</p>`;
+  if (q.type === 'multi') return `<ul>${q.ans.map(i => `<li>${qbiA(q, 'o', i)}</li>`).join('')}</ul><p>${qbi(q, 'e')}</p>`;
+  if (q.type === 'calc' || q.type === 'fill') return `<p><b>${q.type === 'calc' ? (q.unit === '$' ? '$' : '') + (q.ansT || q.ans) + (q.unit && q.unit !== '$' ? q.unit : '') : q.ans[0]}</b></p><p>${qbi(q, 'e')}</p>`;
+  if (q.type === 'match') return `<table class="mt">${q.rows[L()].map((r, i) => `<tr><td>${r}</td><td><b>${q.choices[L()][q.ans[i]]}</b></td></tr>`).join('')}</table><p>${qbi(q, 'e')}</p>`;
+  if (q.type === 'struct') return biBlock(q.e.model, q.v.model) + `<ul class="ms">${msBi(q)}</ul>`;
+  return '';
+}
+function actBox(id) {
+  const a = BC.acts[id]; const qs = a.q.map(i => QBY[i]);
+  let extra = '';
+  if (a.table) extra = `<div class="scroll"><table class="tbl">${a.table.map((r, i) => `<tr>${r.map(c => i ? `<td class="${/^[\d$–,.]/.test(c) ? 'n' : ''}">${esc(c)}</td>` : `<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table></div>`;
+  if (a.graph) extra = `<div class="graph2"><svg viewBox="0 0 160 120"><path d="M25 10v90h125" fill="none" stroke="#243B53" stroke-width="2"/><path d="M25 55h120" stroke="#438C83" stroke-width="3"/><text x="30" y="50" font-size="10" fill="#243B53">$200</text><text x="85" y="114" font-size="9" text-anchor="middle">Output per week</text><text x="85" y="9" font-size="10" text-anchor="middle" font-weight="700">Company A</text></svg><svg viewBox="0 0 160 120"><path d="M25 10v90h125" fill="none" stroke="#243B53" stroke-width="2"/><path d="M25 100L145 20" stroke="#C77D63" stroke-width="3"/><text x="85" y="114" font-size="9" text-anchor="middle">Output per week</text><text x="85" y="9" font-size="10" text-anchor="middle" font-weight="700">Company B</text></svg></div>`;
+  return `<div class="act" id="act-${id}"><header><b>${esc(a.label)}${a.title ? ' – ' + esc(a.title) : ''}</b><span class="chip ${a.src === 'Workbook' ? 'wb' : 'cb'}">${a.src} ${t('p')} ${a.pg}</span></header>
+   ${tx(a) ? `<p>${biO(a)}</p>` : ''}${extra}
+   <ol>${qs.map(q => `<li>${qt(q).q || ''}${q.marks ? ` <span class="muted">[${q.marks}]</span>` : ''}<details class="ans"><summary>${t('ansExp')}</summary><div>${ansSummary(q)}</div></details></li>`).join('')}</ol>
+   ${id !== 'explore' ? `<button class="btn ghost sm" data-jump="q-${qs[0].id}">${t('practise')} →</button>` : ''}</div>`;
+}
+function methodsHtml() {
+  return `<div class="methods">${BC.methods.map(m => { const v = VOC[m.id]; return `<div class="method"><h4>${L() === 'vi' ? v.vi + ' (' + v.t + ')' : v.t} <span class="chip">${tx(m.who)}</span></h4><div class="pc"><div><b style="color:var(--ok)">+</b> ${biO(m.adv)}</div><div><b style="color:var(--bad)">−</b> ${biO(m.dis)}</div>${m.calc ? `<div><b>${L() === 'vi' ? 'Ví dụ' : 'Example'}:</b> ${tx(m.calc)}</div>` : ''}</div></div>`; }).join('')}</div>`;
+}
+function page1() {
+    let h = `<section class="page" id="p1"><h2><span class="pnum">1</span>${t('p1')}</h2>
+   <div class="obj"><b>${t('obj')}</b><ul>${biL(BC.c6.objectives.en, BC.c6.objectives.vi)}</ul><small class="muted">${esc(BC.c6.objSrc || 'Coursebook p. 71')}</small></div>
+   ${mstatHtml(mk('academy').n)}`;
+  for (const s of BC.subs) {
+    h += `<section class="sub" id="sub-${s.id}"><h3>${sn(s.id)} ${esc(tx(s))} <span class="chip ${s.srcCls || 'cb'}">${esc(s.src || 'Coursebook')} pp. ${s.p}</span><span class="tr" lang="${oth()}">${esc(L() === 'vi' ? s.en : s.vi)}</span></h3>`;
+    for (const b of s.blocks) {
+      if (b.k === 'p') h += `<p>${bi(b.en, b.vi)}</p>`;
+      else if (b.k === 'h') h += `<h4>${tx(b)}</h4>`;
+      else if (b.k === 'list') h += `<ul>${biL(b.en, b.vi)}</ul>`;
+      else if (b.k === 'terms') h += termsHtml(b.ids);
+      else if (b.k === 'tip') h += `<div class="tip">${IC.tip}<div><b>Top tip:</b> ${bi(b.en, b.vi)}</div></div>`;
+      else if (b.k === 'fig') h += figure(b.id);
+      else if (b.k === 'adv') h += `<div class="advbox">${b.adv ? `<div class="a"><h4>+</h4><ul>${biL(b.adv.en, b.adv.vi)}</ul></div>` : ''}<div class="d"><h4>${tx(b.title)}</h4><ul>${biL(b.dis.en, b.dis.vi)}</ul></div></div>`;
+      else if (b.k === 'methods') h += methodsHtml();
+      else if (b.k === 'act') h += actBox(b.id);
+      else if (b.k === 'we') h += `<div class="we"><div class="weh">${esc(tx(b.t))}</div><div class="web"><p>${bi(b.q.en, b.q.vi)}</p>${b.tbl ? b.tbl : ''}<b class="wa">${L() === 'vi' ? 'Lời giải' : 'Answer'}</b><ul class="tl">${b.a.map(x => `<li>${bi(x.en, x.vi)}</li>`).join('')}</ul></div></div>`;
+      else if (b.k === 'fx') h += `<div class="fx">${bi(b.en, b.vi)}</div>`;
+    }
+    const qc = QBY['qc-' + s.id];
+    h += `<div class="readbtn"><button class="btn ${S.read[s.id] ? 'ghost' : ''} sm" data-act="read" data-s="${s.id}">${S.read[s.id] ? '✓ ' + t('readDone') : t('markRead')}</button></div>
+      <h4>${t('quick')}</h4>${qCard(qc)}</section>`;
+  }
+  return h + '</section>';
+}
+function flashHtml() {
+  const v = BC.vocab[TMP.flash], seen = BC.vocab.filter(x => S.fl[x.id]).length;
+  return `<div id="flashbox"><div class="flash"><button class="btn ghost sm" data-act="fprev" aria-label="${t('prev')}">←</button>
+   <div class="card3d ${TMP.flip ? 'back' : ''}" data-act="flip" role="button" tabindex="0" aria-live="polite">${TMP.flip ? `<div><div class="d">${bi(esc(v.en), esc(v.vd))}</div><small>${bi(esc(v.ex), esc(v.exv))}</small><small>${esc(v.src || 'Coursebook')}${v.p && v.p !== '–' ? ' p. ' + v.p : ''}</small></div>` : `<div><div class="w">${esc(v.t)}</div>${L() === 'vi' ? `<small>${esc(v.vi)}</small>` : ''}<small>${t('flip')}</small></div>`}</div>
+   <button class="btn ghost sm" data-act="fnext" aria-label="${t('next')}">→</button></div><div class="fprog">${TMP.flash + 1}/${BC.vocab.length} · ${seen}/${BC.vocab.length} ${t('seen')}</div></div>`;
+}
+const PCOL = ['#C77D63','#E8B85C','#438C83','#5b7fa3','#243B53'];
+const prod = i => `<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-4 9 4v9l-9 4-9-4z" fill="${PCOL[i % 5]}" stroke="#243B53" stroke-width="1.3"/><path d="M3 8l9 4 9-4M12 12v9" fill="none" stroke="#243B53" stroke-width="1.3"/></svg>`;
+function marketRound() {
+  const left = BC.vocab.filter(v => !S.vm[v.id]?.ok); const pool = (left.length ? left : BC.vocab).slice();
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const ids = pool.slice(0, 5).map(v => v.id); const defs = ids.slice().sort(() => Math.random() - .5);
+  TMP.mround = {ids, defs, sel: null, ok: [], miss: {}};
+}
+function marketHtml() {
+  if (!TMP.mround) marketRound();
+  const R = TMP.mround, okN = BC.vocab.filter(v => S.vm[v.id]?.ok).length;
+  return `<div id="marketbox"><p class="muted">${t('marketHow')}</p><div class="market">${R.ids.map((id, i) => `<button class="t ${R.sel === id ? 'sel' : ''} ${R.ok.includes(id) ? 'ok' : ''}" data-act="vt" data-id="${id}" ${R.ok.includes(id) ? 'disabled' : ''}>${esc(VOC[id].t)}${L() === 'vi' ? `<br><small>${esc(VOC[id].vi)}</small>` : ''}</button><button class="${R.ok.includes(R.defs[i]) ? 'ok' : ''}" data-act="vd" data-id="${R.defs[i]}" ${R.ok.includes(R.defs[i]) ? 'disabled' : ''}>${esc(L() === 'vi' ? VOC[R.defs[i]].vd : VOC[R.defs[i]].en)}</button>`).join('')}</div>
+   <p><b>${t('basket')}:</b> <span class="basket" style="display:inline-flex">${BC.vocab.filter(v => S.vm[v.id]?.ok).map((v, i) => prod(i)).join('')}</span> ${okN}/${BC.vocab.length}</p>
+   ${R.ok.length === R.ids.length ? `<button class="btn gold sm" data-act="vnew">${t('newRound')} →</button>` : ''}</div>`;
+}
+PACKS.business.cases = [
+ {k:'ZHAF (Activity 6.1)', en:'New machines removed variety; pay fell below rivals; bonus targets too high → turnover, absenteeism and complaints rose. Shows pay (hygiene) and the work itself (motivator) both matter.', vi:'Máy móc mới làm mất sự đa dạng; lương thấp hơn đối thủ; chỉ tiêu thưởng quá cao → nghỉ việc, vắng mặt và khiếu nại tăng. Cho thấy cả lương (duy trì) và bản thân công việc (tạo động lực) đều quan trọng.'},
+ {k:'Farook Fashions (Activity 6.3)', en:'Same pay as other factories but worse conditions and poor supervision → productivity 220 vs 350. Classic Herzberg: fix hygiene factors first.', vi:'Lương bằng nhà máy khác nhưng điều kiện tệ hơn và giám sát kém → năng suất 220 so với 350. Điển hình Herzberg: khắc phục yếu tố duy trì trước.'},
+ {k:'Company X (Activity 6.6)', en:'Automation made work boring and skills unused. Job redesign (rotation, enlargement, enrichment) targets the cause.', vi:'Tự động hóa làm công việc nhàm chán, kỹ năng không được dùng. Thiết kế lại công việc (luân chuyển, mở rộng, làm giàu) nhắm đúng nguyên nhân.'},
+ {k:'MFC (Activity 6.8)', en:'Piece-rate + specialisation vs a rival offering hourly pay, bonus and better conditions → skilled staff leave. Choosing a pay method depends on security and conditions too.', vi:'Trả theo sản phẩm + chuyên môn hóa so với đối thủ trả lương giờ, thưởng và điều kiện tốt hơn → thợ giỏi ra đi. Chọn cách trả lương còn phụ thuộc sự ổn định và điều kiện làm việc.'},
+ {k:'Roxy plc (Workbook 6.2)', en:'Effective management → high productivity, low absenteeism and turnover: the benefits of motivation in action.', vi:'Quản lý hiệu quả → năng suất cao, ít vắng mặt và nghỉ việc: lợi ích của động lực trong thực tế.'},
+ {k:'Capture Ltd (Workbook 6.4)', en:'Moving from Taylor (targets, high pay) to Herzberg (hygiene + responsibility, achievement).', vi:'Chuyển từ Taylor (chỉ tiêu, lương cao) sang Herzberg (yếu tố duy trì + trách nhiệm, thành tựu).'},
+ {k:'Tarit’s supermarket (Workbook 6.6)', en:'Quality circles and job enrichment used to give demotivated staff responsibility and a voice.', vi:'Dùng vòng tròn chất lượng và làm giàu công việc để trao trách nhiệm và tiếng nói cho nhân viên mất động lực.'},
+ {k:'Aspire Ltd (Workbook p. 37)', en:'High salary (hygiene) + recognition and enjoyable work (motivators) → 20% market share and rising profit.', vi:'Lương cao (duy trì) + ghi nhận và công việc yêu thích (tạo động lực) → thị phần 20% và lợi nhuận tăng.'}
+];
+PACKS.business.examSkills.exEn = '<b>Example:</b> “Factory A should improve working conditions (Point). Workers complain the factory is noisy and dirty (Application). Herzberg says this hygiene factor causes dissatisfaction, so workers stay away (Explanation). Fixing it should cut the 19 days’ absence, raise productivity and lower average costs (Business Impact).”';
+PACKS.business.examSkills.exVi = '<b>Ví dụ:</b> “Nhà máy A nên cải thiện điều kiện làm việc (Point). Công nhân phàn nàn nhà máy ồn và bẩn (Application). Theo Herzberg, đây là yếu tố duy trì gây bất mãn, nên công nhân nghỉ nhiều (Explanation). Khắc phục sẽ giảm vắng mặt 19 ngày, tăng năng suất và giảm chi phí bình quân (Business Impact).”';
+PACKS.business.examSkills.evEn = '<b>Evaluation questions (Justify / Do you think…?):</b> argue both sides, choose one option, explain why it matters most <i>in this case</i>, and say what the decision depends on. Don’t use one template for everything — a 2-mark “Define” only needs a precise definition; “Identify” only needs the point.';
+PACKS.business.examSkills.evVi = '<b>Câu hỏi đánh giá (Justify / Do you think…?):</b> nêu lập luận hai phía, chọn một phương án, giải thích vì sao nó quan trọng nhất <i>trong tình huống này</i>, và nói kết luận phụ thuộc vào điều gì. Không áp dụng máy móc một khuôn — câu “Define” 2 điểm chỉ cần định nghĩa chính xác; câu “Identify” chỉ cần nêu ý.';
+/* advantages / disadvantages stated in the Coursebook (pp. 80–84) for terms that are not payment methods */
+PACKS.business.xadv = {
+ rotation:{a:{en:['Work is more interesting and boredom is reduced','Employees become multi-skilled, giving a more flexible workforce'],vi:['Công việc thú vị hơn, giảm nhàm chán','Nhân viên đa kỹ năng, lực lượng lao động linh hoạt hơn']}},
+ enlargement:{a:{en:['Jobs become more interesting','Reduces boredom'],vi:['Công việc thú vị hơn','Giảm nhàm chán']}},
+ enrichment:{a:{en:['Employees use more of their skills and are involved in decisions','Feel valued → higher job satisfaction, efficiency and motivation'],vi:['Nhân viên dùng nhiều kỹ năng hơn và tham gia ra quyết định','Cảm thấy được coi trọng → tăng sự hài lòng, hiệu quả và động lực']}},
+ qcircles:{a:{en:['Employees suggest solutions and improvements','Good ideas are introduced; similar to Herzberg’s “responsibility”'],vi:['Nhân viên đề xuất giải pháp, cải tiến','Ý tưởng tốt được áp dụng; giống yếu tố “trách nhiệm” của Herzberg']}},
+ productivity:{a:{en:['Higher productivity lowers average costs and raises competitiveness'],vi:['Năng suất cao giúp giảm chi phí bình quân, tăng khả năng cạnh tranh']}}
+};
+function termTable() {
+  const vi = L() === 'vi', M = Object.fromEntries((BC.methods || []).map(m => [m.id, m])), X = BC.xadv || {}, AD = !!(BC.methods || BC.xadv);
+  const li = (en, v) => en && en.length ? `<ul class="tl">${en.map((x, i) => `<li>${bi(x, v[i])}</li>`).join('')}</ul>` : '<span class="muted">–</span>';
+  const rows = BC.vocab.map(v => {
+    const m = M[v.id], x = X[v.id];
+    const adv = m ? li([m.adv.en], [m.adv.vi]) : x && x.a ? li(x.a.en, x.a.vi) : li();
+    const dis = m ? li([m.dis.en], [m.dis.vi]) : x && x.d ? li(x.d.en, x.d.vi) : li();
+    return `<tr><td><b>${esc(v.t)}</b><span class="tr">${esc(v.vi)}</span></td><td>${bi(esc(v.en), esc(v.vd))}</td>${AD ? `<td>${adv}</td><td>${dis}</td>` : ''}<td class="n">${v.p}</td></tr>`;
+  }).join('');
+  return `<h4 id="p2-termtable">${vi ? 'Bảng thuật ngữ song ngữ' : 'Bilingual key terms table'} (${BC.vocab.length})</h4>
+   <p class="muted" style="font-size:14px">${BC.P.termNote ? biO(BC.P.termNote) : bi('Definitions from the Coursebook key-term boxes. Advantages and disadvantages are shown only where the Coursebook gives them (“–” = not given).', 'Định nghĩa lấy từ các ô Key term trong Coursebook. Ưu điểm và nhược điểm chỉ ghi khi Coursebook có nêu (“–” = sách không nêu).')}</p>
+   <div class="scroll"><table class="tbl ttbl stack"><thead><tr><th>${vi ? 'Thuật ngữ' : 'Key term'}</th><th>${vi ? 'Định nghĩa' : 'Definition'}</th>${AD ? `<th>${vi ? 'Ưu điểm' : 'Advantages'}</th><th>${vi ? 'Nhược điểm' : 'Disadvantages'}</th>` : ''}<th>${vi ? 'Tr.' : 'p.'}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function summaryHtml() {
+  const S2 = BC.summary; if (!S2) return '';
+  const vi = L() === 'vi';
+  return `<section class="sub" id="p2-summary"><h3>${vi ? 'Bảng tóm tắt nội dung chính' : 'Key content summary table'}</h3>
+   <div class="scroll"><table class="tbl ttbl stack"><thead><tr><th>${vi ? 'Nội dung' : 'Topic'}</th><th>${vi ? 'Ý chính' : 'Key points'}</th><th>${vi ? 'Công thức / ví dụ' : 'Formula / example'}</th><th>${vi ? 'Tr.' : 'p.'}</th></tr></thead><tbody>
+   ${S2.map(r => `<tr><td><b>${esc(r.t.en)}</b><span class="tr">${esc(r.t.vi)}</span></td><td><ul class="tl">${r.pts.en.map((x, i) => `<li>${bi(x, r.pts.vi[i])}</li>`).join('')}</ul></td><td>${r.f ? biO(r.f) : '–'}</td><td class="n">${esc(r.p || '')}</td></tr>`).join('')}
+   </tbody></table></div></section>`;
+}
+function page2() {
+  const vi = L() === 'vi', vm = mk('vocab');
+  let h = `<section class="page" id="p2"><h2><span class="pnum">2</span>${t('p2')}</h2>
+   <section class="sub" id="p2-vocab"><h3>${t('vocab')}</h3>${vm ? mstatHtml(vm.n) : ''}
+    ${flashHtml()}<h4>${t('market')}</h4>${marketHtml()}${vm && qOf(vm.n).length ? `<h4>${t('defch')}</h4>${qOf(vm.n).map(q => qCard(q)).join('')}` : ''}
+    ${termTable()}</section>${summaryHtml()}`;
+  if ((BC.concepts && BC.concepts.length) || BC.methods || (BC.confusions && BC.confusions.length)) {
+    h += `<section class="sub" id="p2-concepts"><h3>${t('concepts')}</h3>${(BC.concepts || []).map(c => { const B = f => bi(c.en[f], c.vi[f]); return `<div class="concept"><h4>${tx({en: c.en.t, vi: c.vi.t})}</h4><dl><dt>${vi ? 'Là gì' : 'What it is'}</dt><dd>${B('what')}</dd><dt>${vi ? 'Mục đích' : 'Purpose'}</dt><dd>${B('purpose')}</dd><dt>${vi ? 'Áp dụng' : 'Application'}</dt><dd>${B('apply')}</dd><dt>${vi ? 'Nhân – quả' : 'Cause → effect'}</dt><dd>${B('cause')}</dd></dl></div>`; }).join('')}
+    ${BC.methods ? figure('f66') + methodsHtml() : ''}
+    ${BC.confusions && BC.confusions.length ? `<h4>${t('confuse')}</h4><div class="compare">${BC.confusions.map(c => `<details><summary>${bi(c.en[0], c.vi[0])}</summary><p>${bi(c.en[1], c.vi[1])}</p></details>`).join('')}</div>` : ''}</section>`;
+  }
+  if (BC.cases) h += `<section class="sub" id="p2-cases"><h3>${t('cases')}</h3><div class="scroll"><table class="tbl"><tr><th>${vi ? 'Tình huống' : 'Case'}</th><th>${vi ? 'Kiến thức được áp dụng' : 'How the business applies the knowledge'}</th></tr>${BC.cases.map(c => `<tr><td><b>${esc(c.k)}</b></td><td>${biO(c)}</td></tr>`).join('')}</table></div></section>`;
+  const X = BC.examSkills;
+  if (X) h += `<section class="sub" id="p2-skills"><h3>${t('skills')}</h3>${X.aos ? `<div class="ao">${X.aos.map(a => `<div><b>${a.k}</b><br>${biO(a)}</div>`).join('')}</div>` : ''}
+    ${X.cmds ? `<h4>${vi ? 'Từ khóa mệnh lệnh (command words)' : 'Command words'}</h4><div class="scroll"><table class="tbl"><tr><th>Command</th><th>${vi ? 'Cách trả lời' : 'How to answer'}</th><th>${vi ? 'Ví dụ' : 'Example'}</th></tr>${X.cmds.map(c => `<tr><td><b>${c.k}</b></td><td>${biO(c)}</td><td><i>${esc(c.ex)}</i></td></tr>`).join('')}</table></div>` : ''}
+    ${X.exEn ? `<h4>${vi ? 'Phát triển câu trả lời' : 'Developing an answer'}</h4><div class="pae"><span>Point</span>→<span>Application</span>→<span>Explanation</span>→<span>Business Impact</span></div><p>${bi(X.exEn, X.exVi)}</p>` : ''}
+    ${X.evEn ? `<div class="info">${bi(X.evEn, X.evVi)}</div>` : ''}${X.tips ? `<ul>${X.tips.map(x => `<li>${biO(x)}</li>`).join('')}</ul>` : ''}</section>`;
+  if (BC.mistakes) h += `<section class="sub" id="p2-mistakes"><h3>${t('mistakes')}</h3><div class="compare">${BC.mistakes.map(m => `<details><summary>${bi(m.en[0], m.vi[0])}</summary><p>${bi(m.en[1], m.vi[1])}</p></details>`).join('')}</div></section>`;
+  return h + '</section>';
+}
+function ceoHtml() {
+  const cm = mk('case'); if (!cm) return '';
+  const qs = qOf(cm.n).filter(q => q.game === 'ceo'); const idx = qs.findIndex(q => !S.ans[q.id]?.c);
+  const right = qs.filter(q => S.ans[q.id]?.f).length;
+  const cur = idx === -1 ? null : qs[idx];
+  return `<div class="ceo" data-ceo="1"><div class="ttl">${gsvg('case', 'mico')} ${t('ceo')} <span style="margin-left:auto;font-size:14px">${qs.filter(q => S.ans[q.id]?.c).length}/${qs.length}</span></div><div class="bd"><p class="muted">${t('ceoHow')}</p>
+   ${cur ? `<b>${t('scenario')} ${idx + 1}</b>${qCard(cur)}` : `<div class="fb ok"><b class="v">${t('ceoDone')}</b> ${right}/${qs.length} ${L() === 'vi' ? 'quyết định tốt nhất ngay lần đầu.' : 'best decisions on the first try.'}</div>`}
+   ${idx > 0 || idx === -1 ? `<details class="ans"><summary>${L() === 'vi' ? 'Quyết định đã đưa ra' : 'Decisions made'}</summary><div>${qs.filter(q => S.ans[q.id]?.c).map(q => `<p>${S.ans[q.id].f ? '✓' : '↻'} ${qt(q).q}<br><i>${qt(q).o[q.ans]}</i></p>`).join('')}</div></details>` : ''}</div></div>`;
+}
+function bossHead() { const bm = mk('boss'); if (!bm) return ''; return `<div data-bossbox="1">${mstatHtml(bm.n)}${S.boss ? `<div class="info">${t('bossBest')}: <b>${S.boss.score}%</b></div>` : ''}</div>`; }
+function weakHtml() {
+  const ss = subStats(), weak = weakList(), mm = mk('mastery'), any = Object.values(ss).some(s => s.n);
+  let h = `<div data-weak="1"><p>${t('weakIntro')}</p>`;
+  if (!any) h += `<div class="info">${t('noData')}</div>`;
+  else h += `<div class="weak">${BC.subs.map(s => { const a = ss[s.id].acc; return `<div class="w"><a href="#" data-jump="sub-${s.id}">${sn(s.id)} ${esc(tx(s))}</a><span class="wbar"><i style="width:${a === null ? 0 : a * 100}%;background:${a === null ? '#ccc' : a < .7 ? '#C77D63' : '#438C83'}"></i></span><b>${a === null ? '–' : Math.round(a * 100) + '%'}</b></div>`; }).join('')}</div>`;
+  if (weak.length) {
+    const wbs = Object.entries(BC.acts || {}).filter(([k, a]) => a.src !== 'Coursebook' && weak.some(w => w.id === a.sub));
+    h += `<div class="info"><b>${t('reread')}:</b> ${weak.map(s => `<a href="#" data-jump="sub-${s.id}">${sn(s.id)} ${esc(tx(s))} (pp. ${s.p})</a>`).join(' · ')}${wbs.length ? `<br><b>${t('wbPractise')}:</b> ${wbs.map(([k, a]) => `<a href="#" data-jump="q-${a.q[0]}">${esc(a.label)} (p. ${a.pg})</a>`).join(' · ')}` : ''}</div>`;
+  }
+  if (mm) {
+    const st = mstate(mm.n);
+    if (S.mr) { h += `<h4>${t('roundOf')} ${(S.mr.n || 1)}</h4>${mstatHtml(mm.n)}${S.mr.ids.filter(id => QBY[id]).map(id => qCard(QBY[id], 'r')).join('')}`; if (st.allAns) h += `<button class="btn gold" data-act="round">${t('newRoundR')}</button>`; }
+    else h += `<button class="btn gold" data-act="round">${t('startRound')}</button>`;
+  }
+  return h + '</div>';
+}
+function buildRound() {
+  const ss = subStats(); let weak = weakList().map(s => s.id);
+  if (!weak.length) weak = BC.subs.slice().sort((a, b) => (ss[a.id].n - ss[b.id].n) || ((ss[a.id].acc ?? 1) - (ss[b.id].acc ?? 1))).map(s => s.id);
+  const eff = id => S.h[id] ? (S.h[id].rf ?? S.h[id].f) : null;
+  const mastered = id => eff(id) === 1;
+  const pool = BC.Q.filter(q => isAuto(q) && !q.game && q.part !== 'V');
+  const pick = []; const add = q => { if (q && isAuto(q) && !q.game && !pick.includes(q.id) && pick.length < 10) pick.push(q.id); };
+  for (const sid of weak) pool.filter(q => q.sub === sid && eff(q.id) !== null && eff(q.id) < 1).forEach(add);
+  for (const sid of weak) pool.filter(q => q.sub === sid && q.part === 'R' && !mastered(q.id)).forEach(add);
+  for (const sid of weak) pool.filter(q => q.sub === sid && !S.h[q.id]).forEach(add);
+  pool.filter(q => q.part === 'R' && !mastered(q.id)).forEach(add);
+  pool.filter(q => !mastered(q.id)).forEach(add);
+  pool.forEach(add);
+  for (const id of pick) delete S.ans['r:' + id];
+  S.mr = {ids: pick, n: (S.mr?.n || 0) + 1, at: Date.now()};
+}
+function page3() {
+  const vi = L() === 'vi';
+  const cm = mk('case');
+  const group = (part) => { const acts = [...new Set(BC.Q.filter(q => q.part === part && q.act).map(q => q.act))];
+    const loose = BC.Q.filter(q => q.part === part && !q.act);
+    return acts.map(a => { const A = BC.acts[a]; const qs = BC.Q.filter(q => q.part === part && q.act === a && !(cm && q.m === cm.n));
+      if (!qs.length) return ''; return `<div class="act" id="pa-${a}"><header><b>${esc(A.label)}${A.title ? ' – ' + esc(A.title) : ''}</b><span class="chip ${A.src === 'Coursebook' ? 'cb' : 'wb'}">${A.src} ${t('p')} ${A.pg}</span></header>${tx(A) && A.q.length > 1 ? `<details class="ans" open><summary>${t('caseLbl')}</summary><div>${biO(A)}</div></details>` : ''}${A.table ? actTable(A) : ''}${qs.map(q => qCard(q)).join('')}</div>`; }).join('') + loose.map(q => qCard(q)).join(''); };
+  let h = `<section class="page" id="p3"><h2><span class="pnum">3</span>${t('p3')}</h2>
+   <div class="info">${BC.P.practiceNote ? biO(BC.P.practiceNote) : (vi ? 'Nhãn nguồn trên mỗi câu cho biết câu hỏi lấy từ <b>Coursebook</b>, <b>Workbook</b> hay <b>biên soạn bổ sung</b> cho ứng dụng. Đáp án mẫu và thang điểm do ứng dụng biên soạn vì sách không in đáp án.' : 'The source label on every question shows whether it comes from the <b>Coursebook</b>, the <b>Workbook</b>, or was <b>written for this app</b>. Model answers and mark schemes are written for this app, as the books do not print answers.')}</div>`;
+  for (const p of BC.P.parts) h += `<div class="part" id="${p.id}"><h3>${tx(p)}</h3>${p.nostat ? '' : mstatHtml(p.m)}${p.flat ? BC.Q.filter(q => q.part === p.part).map(q => qCard(q)).join('') : group(p.part)}</div>`;
+  if (cm) h += `<div class="part" id="p3-case"><h3>${t('partCase')}</h3>${mstatHtml(cm.n)}${ceoHtml()}<h4 style="margin-top:16px">${vi ? 'Phân tích tình huống (tự đánh giá ít nhất 3 câu)' : 'Case-study analysis (self-assess at least 3)'}</h4>${qOf(cm.n).filter(q => !q.game).map(q => caseBox(q, false) + qCard(q)).join('')}</div>`;
+  const bm = mk('boss');
+  if (bm) h += `<div class="part" id="p3-d"><h3>${t('partD')}</h3><p class="muted">${t('bossIntro')}</p>${bossHead()}${qOf(bm.n).map(q => qCard(q)).join('')}</div>`;
+  const mm = mk('mastery');
+  if (mm) h += `<div class="part" id="p3-weak"><h3>${t('weak')} · ${mt(mm.n)}</h3>${weakHtml()}</div>`;
+  return h + '</section>';
+}
+function actTable(a) { return `<div class="scroll"><table class="tbl">${a.table.map((r, i) => `<tr>${r.map(c => i ? `<td class="${/^[\d$–,.\-−]/.test(c) ? 'n' : ''}">${esc(c)}</td>` : `<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table></div>`; }
+function renderLearn() {
+  const bm = mk('boss');
+  $('#v-learn').innerHTML = `<div class="lhead"><button class="btn ghost sm" data-go="chapter-6">← ${t('backCh')}</button><button class="btn ghost sm" data-go="city">${t('back')}</button><h1>${chL()}: ${esc(tx(BC.c6.title))}</h1><button class="btn gold sm" data-mis="${nextMission().n}">${t('cont')} →</button></div>
+   <nav class="tabs" aria-label="Sections"><button data-jump="p1">1 · ${t('p1')}</button><button data-jump="p2">2 · ${t('p2')}</button>${BC.summary ? `<button data-jump="p2-summary">${L() === 'vi' ? 'Bảng tóm tắt' : 'Summary table'}</button>` : ''}<button data-jump="p2-termtable">${L() === 'vi' ? 'Bảng thuật ngữ' : 'Key terms table'}</button><button data-jump="p3">3 · ${t('p3')}</button>${bm ? `<button data-jump="p3-d">${mt(bm.n)}</button>` : ''}<button data-jump="p3-weak">${t('weak')}</button></nav>
+   ${page1()}${page2()}${page3()}`;
+  spyTabs();
+}
+function spyTabs() {
+  const ids = ['p1','p2','p3']; const tb = $$('.tabs button');
+  const on = () => { let cur = 'p1'; for (const id of ids) { const e = document.getElementById(id); if (e && e.getBoundingClientRect().top < 200) cur = id; } tb.forEach(b => b.classList.toggle('on', b.dataset.jump === cur)); };
+  window.onscroll = route.cur === 'learn' ? on : null; on();
+}
+
+/* ================= modals ================= */
+function openModal(html) { $('#mbody').innerHTML = html; $('#modal').hidden = false; $('.mclose').focus(); }
+function closeModal() { $('#modal').hidden = true; }
+const pctS = v => v === null || v === undefined ? '–' : Math.round(v * 100) + '%';
+function progressModal() {
+  const tt = totals(), ss = subStats(), vi = L() === 'vi';
+  const ranked = BC.subs.filter(s => ss[s.id].acc !== null).sort((a, b) => ss[b.id].acc - ss[a.id].acc);
+  const bar = (lbl, v) => `<div class="r"><span>${lbl}</span><span class="pbar" style="width:100%;height:10px"><i style="width:${v === null ? 0 : v * 100}%;background:${v !== null && v < .7 ? '#C77D63' : '#438C83'}"></i></span><b>${pctS(v)}</b></div>`;
+  const hintsN = Object.values(S.ans).reduce((a, s) => a + (s.hn || 0), 0);
+  return `<h2 id="mtitle">${t('dash')}${R.name ? ' – ' + esc(R.name) : ''}</h2>
+   <div class="kpis"><div class="kpi"><b>${pct()}%</b><span>${t('k_comp')}</span></div><div class="kpi"><b>${tt.attempted}</b><span>${t('k_att')}</span></div><div class="kpi"><b>${tt.c}</b><span>${t('k_cor')}</span></div><div class="kpi"><b>${tt.i}</b><span>${t('k_inc')}</span></div><div class="kpi"><b>${pctS(tt.first)}</b><span>${t('k_first')}</span></div><div class="kpi"><b>${pctS(tt.overall)}</b><span>${t('k_all')}</span></div><div class="kpi"><b>${S.xp}</b><span>XP</span></div><div class="kpi"><b>${S.coins}</b><span>${t('coins')}</span></div><div class="kpi"><b>${mdoneN()}/${MIS.length}</b><span>${t('k_mis')}</span></div><div class="kpi"><b>${hintsN}</b><span>${t('k_hint')}</span></div><div class="kpi"><b>${tt.selfd}</b><span>${t('k_self')}</span></div><div class="kpi"><b>${S.boss ? S.boss.score + '%' : '–'}</b><span>${t('bossBest')}</span></div></div>
+   <h3>${t('missions')}</h3><div class="bars">${MIS.map(m => bar(`${m.n}. ${mt(m.n)}`, mstate(m.n).frac)).join('')}</div>
+   <div class="advbox"><div class="a"><h4>${t('strong')}</h4>${ranked.slice(0, 3).map(s => `<div>${sn(s.id)} ${esc(tx(s))} – ${pctS(ss[s.id].acc)}</div>`).join('') || t('none')}</div><div class="d"><h4>${t('weakT')}</h4>${ranked.slice(-3).reverse().filter(s => ss[s.id].acc < 1).map(s => `<div>${sn(s.id)} ${esc(tx(s))} – ${pctS(ss[s.id].acc)}</div>`).join('') || t('none')}</div></div>
+   <h3>${t('bySrc')} <small class="muted">(${t('k_first')})</small></h3><div class="bars">${bar(t('cbPerf'), srcPerf(q => q.src === 'Coursebook'))}${bar(t('wbPerf'), srcPerf(q => q.src === 'Workbook'))}${bar(t('casePerf'), srcPerf(isCase))}${bar(t('appPerf'), srcPerf(q => q.src === 'App-written'))}</div>
+   <h3>${t('bySub')}</h3><div class="bars">${BC.subs.map(s => bar(`${sn(s.id)} ${esc(tx(s))}`, ss[s.id].acc)).join('')}</div>
+   <div class="info">${syncMsg()}</div>`;
+}
+function syncMsg() { if (GAS) return gas.status === 'err' ? (L() === 'vi' ? 'Chưa lưu được lên Google Sheet — kiểm tra mạng, ứng dụng sẽ thử lại.' : 'Could not save to the Google Sheet yet — check the connection; the app will retry.') : (L() === 'vi' ? 'Tiến độ được lưu vào Google Sheet của lớp; giáo viên theo dõi hằng tuần trên Sheet.' : 'Progress is saved to the class Google Sheet; your teacher tracks it weekly there.'); return cloud.status === 'on' ? t('sync_on') : cloud.status === 'err' ? t('sync_err') : t('sync_local'); }
+let boardKey = null;
+const subjRow = (r, key) => { const x = r.subj && r.subj[key]; if (x) return Object.assign({name: r.name}, x); return key === 'business' && r.pct != null ? r : null; };
+const subName = (key, id) => { const sb = (PACKS[key].subs || []).find(x => x.id === id); return sb ? ((sb.no || ((PACKS[key].c6.num || '') + '.' + id.slice(1))) + ' ' + tx(sb)) : ''; };
+function csvOf(rows, key) { const h = [t('bName'), t('bComp') + ' %', t('bMis'), t('bBoss') + ' %', t('bAcc') + ' %', t('bUpd'), t('bWeak')]; const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const rr = rows.map(r => subjRow(r, key)).filter(Boolean);
+  return [h, ...rr.map(r => [r.name, r.pct, (r.missions ?? 0) + '/' + (r.of || PACKS[key].missions.length), r.boss ?? '', r.acc ?? '', new Date(r.upd).toLocaleString(), (r.weak || []).map(id => subName(key, id)).join('; ')])].map(r => r.map(q).join(',')).join('\n'); }
+function boardTable(rows, key) {
+  const rr = rows.map(r => subjRow(r, key)).filter(Boolean);
+  if (!rr.length) return `<p class="muted">${t('empty')}</p>`;
+  return `<div class="scroll"><table class="board"><tr><th>${t('bName')}</th><th>${t('bComp')}</th><th>${t('bMis')}</th><th>${t('bBoss')}</th><th>${t('bAcc')}</th><th>${t('bUpd')}</th><th>${t('bWeak')}</th></tr>${rr.map(r => `<tr><td>${esc(r.name)}</td><td class="n">${esc(r.pct)}%</td><td class="n">${esc(r.missions ?? 0)}/${esc(r.of || PACKS[key].missions.length)}</td><td class="n">${r.boss == null ? '–' : esc(r.boss) + '%'}</td><td class="n">${r.acc == null ? '–' : esc(r.acc) + '%'}</td><td class="n">${esc(new Date(r.upd).toLocaleString())}</td><td>${(Array.isArray(r.weak) ? r.weak : []).map(id => esc(subName(key, id))).filter(Boolean).join(', ') || '–'}</td></tr>`).join('')}</table></div>`;
+}
+const boardTabs = key => `<div class="tabs" style="position:static">${PACK_KEYS.map(k => `<button class="${k === key ? 'on' : ''}" data-act="bsub" data-k="${k}">${esc(tx(PACKS[k].subject))}</button>`).join('')}</div>`;
+let boardRows = [];
+async function boardModal(key) {
+  if (GAS) { key = key || boardKey || BC.P.key; boardKey = key; openModal(`<h2 id="mtitle">${t('boardT')}</h2><div class="info">${L() === 'vi' ? 'Giáo viên xem tiến độ cả lớp và theo dõi hằng tuần trong Google Sheet (tab TongQuan, TheoTuan, NhatKy). Đây là dòng dữ liệu của em:' : 'Your teacher sees the whole class and weekly tracking in the Google Sheet (tabs TongQuan, TheoTuan, NhatKy). This is your row:'}</div>${boardTabs(key)}${R.name ? boardTable([boardRow()], key) : ''}`); return; }
+  key = key || boardKey || BC.P.key; boardKey = key;
+  if (!cloud.db) { openModal(`<h2 id="mtitle">${t('boardT')}</h2><div class="info">${t('boardOff')}</div>${boardTabs(key)}${R.name ? boardTable([boardRow()], key) : ''}`); return; }
+  if (!cloud.teacher) { openModal(`<h2 id="mtitle">${t('boardT')}</h2><p>${t('boardStudent')}</p>${boardTabs(key)}${boardTable([boardRow()], key)}<div class="info">${syncMsg()}</div>`); return; }
+  openModal(`<h2 id="mtitle">${t('boardT')}</h2><p class="muted">${t('boardTeacher')}</p>${boardTabs(key)}<div id="boardbox">${t('loading')}</div>`);
+  const tm = setTimeout(() => { const b = $('#boardbox'); if (b && b.textContent === t('loading')) b.textContent = t('empty'); }, 10000);
+  try {
+    const snap = await cloud.db.collection('board').get(); clearTimeout(tm);
+    boardRows = snap.docs.map(d => d.data()).filter(r => r && r.name).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    const dl = await window.claude.use('downloads');
+    $('#boardbox').innerHTML = boardTable(boardRows, key) + `<div class="inrow" style="margin-top:12px">${dl ? `<button class="btn sm" data-act="csv">${t('csv')}</button>` : ''}<button class="btn ghost sm" data-act="copycsv">${t('copy')}</button></div>`;
+  } catch (e) { clearTimeout(tm); $('#boardbox').innerHTML = `<div class="info">${t('sync_err')}</div>`; }
+}
+function howModal() {
+  const vi = L() === 'vi';
+  return `<h2 id="mtitle">${t('howT')}</h2><div class="howsteps">${T[L()].how.map(s => `<div>${s}</div>`).join('')}</div>
+   <h3 style="margin-top:16px">${t('level')}</h3><div class="scroll"><table class="tbl"><tr><th>${t('level')}</th><th>XP</th></tr>${lvNames().map((l, i) => `<tr><td>${i + 1}. ${l}</td><td class="n">${LV[i]}+</td></tr>`).join('')}</table></div>
+   <h3 style="margin-top:16px">${t('storage')}</h3><div class="info">${vi ? 'Tiến độ luôn được lưu trên trình duyệt này. Nếu bạn mở ứng dụng khi đã đăng nhập Claude (và được chia sẻ quyền phù hợp), tiến độ cũng đồng bộ với tài khoản và xuất hiện trên Bảng lớp học của giáo viên. Nếu không, giáo viên không thể theo dõi tập trung từ xa.' : 'Progress is always saved in this browser. If you open the app while signed in to Claude (with suitable access), it also syncs to your account and appears on your teacher’s Class Board. Otherwise your teacher cannot track it centrally from another device.'}</div>`;
+}
+function achIcon(k) { return `<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#E8B85C" stroke="#243B53" stroke-width="2"/>${glyph({vocab:'cards',analyst:'chart',decision:'case',case:'search',perfect:'target',master:'trophy'}[k], 12, 12, 24)}</svg>`; }
+function profileModal() {
+  const lv = levelOf(S.xp), nxt = LV[lv + 1];
+  return `<h2 id="mtitle">${t('profile')}</h2>
+   <div class="field"><label for="nm"><b>${t('name')}</b></label><div class="inrow">${GAS ? nameSelect() : `<input id="nm" maxlength="60" value="${esc(R.name)}">`}<button class="btn sm" data-act="savename">${t('save')}</button></div><small class="muted">${t('nameHelp')}</small></div>
+   <div class="kpis"><div class="kpi"><b>${lv + 1}</b><span>${lvNames()[lv]}</span></div><div class="kpi"><b>${S.xp}</b><span>XP${nxt ? ' · ' + (nxt - S.xp) + ' → ' + lvNames()[lv + 1] : ''}</span></div><div class="kpi"><b>${S.coins}</b><span>${t('coins')}</span></div><div class="kpi"><b>${S.own.length}/6</b><span>${t('tycoon')}</span></div></div>
+   <h3>Achievements</h3><div class="achs">${BC.P.ach.map(k => `<div class="ach ${S.ach[k] ? '' : 'off'}">${achIcon(k)}<div>${achName(k)}</div><small class="muted">${achDesc(k)}</small></div>`).join('')}</div>
+   <div class="info">${syncMsg()}</div><div id="resetbox"><button class="btn ghost sm" data-act="reset">${t('reset')}</button></div>`;
+}
+function bldSvg(i, own) { const c = ['#C77D63','#E8B85C','#438C83','#8a97a3','#5b7fa3','#243B53'][i]; const h = 22 + i * 6; return `<svg viewBox="0 0 80 64"><rect y="56" width="80" height="8" fill="#cdd6dc"/><rect x="${18}" y="${56 - h}" width="44" height="${h}" rx="3" fill="${own ? c : '#e6e1d5'}" stroke="#243B53" stroke-width="1.5"/>${Array.from({length: Math.floor(h / 10)}, (_, j) => `<rect x="25" y="${60 - h + j * 9}" width="8" height="5" fill="#DCE9DF"/><rect x="46" y="${60 - h + j * 9}" width="8" height="5" fill="#DCE9DF"/>`).join('')}</svg>`; }
+function tycoonModal() {
+  return `<h2 id="mtitle">${t('tycoon')}</h2><p>${t('tycoonHow')}</p><p><b>${IC.coin.replace('<svg', '<svg width="20" height="20" style="vertical-align:-4px"')} ${S.coins} ${t('coins')}</b></p>${skyline()}
+   <div class="shop">${BLDS.map((b, i) => { const own = S.own.includes(b.k), prevOk = i === 0 || S.own.includes(BLDS[i - 1].k);
+     return `<div class="it ${own ? 'own' : ''}">${bldSvg(i, own)}<div><b>${t('bld')[b.k]}</b></div><div class="muted">${b.c} ${t('coins')}</div>${own ? `<span class="donechip">✓ ${t('owned')}</span>` : `<button class="btn sm" data-act="buy" data-b="${b.k}" ${S.coins >= b.c && prevOk ? '' : 'disabled'}>${t('buy')}</button>${!prevOk ? `<div class="muted" style="font-size:12px">${t('need')}: ${t('bld')[BLDS[i - 1].k]}</div>` : ''}`}</div>`; }).join('')}</div>`;
+}
+const tb = k => (tth('bld') || T[L()].bld)[k];
+function nameSelect() { return `<select id="nm" class="namesel"><option value="">${L() === 'vi' ? '— chọn tên —' : '— choose your name —'}</option>${gas.roster.map(n => `<option ${n === R.name ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`; }
+function nameModal(then) {
+  if (GAS) { openModal(`<h2 id="mtitle">${t('name')}</h2><p class="muted">${L() === 'vi' ? 'Chọn đúng tên của em. Tiến độ sẽ được lưu vào bảng theo dõi của lớp.' : 'Choose your own name. Your progress is saved to the class tracking sheet.'}</p><div class="field">${nameSelect()}</div><button class="btn gold" data-act="savename" data-then="${then || ''}">${t('letsgo')}</button>`); return; }
+  openModal(`<h2 id="mtitle">${t('name')}</h2><p class="muted">${t('nameHelp')}</p><div class="field"><input id="nm" maxlength="60" value="${esc(R.name)}" autocomplete="name"></div><button class="btn gold" data-act="savename" data-then="${then || ''}">${t('letsgo')}</button>`);
+  setTimeout(() => $('#nm')?.focus(), 50);
+}
+
+/* ================= routing ================= */
+const route = {cur: 'city'};
+function go(view, anchor) {
+  if (view === 'chapter-6' || view === 'learn') { if (!R.name) { nameModal(view + (anchor ? '|' + anchor : '')); return; } }
+  route.cur = view === 'chapter-6' ? 'ch6' : view;
+  const h = view === 'city' ? '#city' : view === 'chapter-6' ? '#chapter-6' : '#learn';
+  if (location.hash !== h) history.replaceState(null, '', h);
+  render();
+  if (anchor) setTimeout(() => jump(anchor), 30);
+  else if (route.cur === 'city') setTimeout(() => { const n = $('#ch6node'); if (n) { const r = n.getBoundingClientRect(); scrollTo({top: scrollY + r.top - innerHeight / 2 + 40, behavior: 'instant'}); } }, 30);
+  else scrollTo(0, 0);
+}
+function jump(id) { const e = document.getElementById(id); if (e) e.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}); }
+function render() {
+  renderHeader();
+  $$('.view').forEach(v => v.classList.remove('on'));
+  if (route.cur === 'city') { renderCity(); $('#v-city').classList.add('on'); window.onscroll = null; }
+  else if (route.cur === 'ch6') { renderCh6(); $('#v-ch6').classList.add('on'); window.onscroll = null; }
+  else { renderLearn(); $('#v-learn').classList.add('on'); }
+}
+function rerenderKeep() {
+  let anchor = null, off = 0;
+  if (route.cur === 'learn') { for (const e of $$('#v-learn [id]')) { const r = e.getBoundingClientRect(); if (r.top > 60) { anchor = e.id; off = r.top; break; } } }
+  render();
+  if (anchor) { const e = document.getElementById(anchor); if (e) scrollTo(0, scrollY + e.getBoundingClientRect().top - off); }
+}
+
+/* ================= answer checking ================= */
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[-–_]/g, ' ').replace(/[^a-z0-9 .]/g, '').replace(/\s+/g, ' ').trim();
+function parseNum(val) {
+  let v = String(val).trim().replace(/[$%\s]/g, '').replace(/−/g, '-');
+  if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(v)) v = v.replace(/,/g, ''); else v = v.replace(',', '.');
+  const m = v.match(/^(-?\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/); if (m) return +m[1] / +m[2];
+  return /^-?\d*\.?\d+$/.test(v) ? parseFloat(v) : NaN;
+}
+function checkInput(key, el) {
+  const id = key.includes(':') ? key.split(':')[1] : key, q = QBY[id], st = (S.ans[key] ||= {});
+  const inp = document.querySelector(`input[data-k="${CSS.escape(key)}"]`); if (!inp || st.c) return;
+  const val = inp.value.trim(); if (!val) return;
+  if (val === st.val && st.lw != null) return;
+  st.val = val; let ok;
+  if (q.type === 'calc') { const n = parseNum(val); ok = !isNaN(n) && Math.abs(n - q.ans) <= (q.tol || 0.001); }
+  else ok = q.ans.some(a => norm(a) === norm(val));
+  if (!ok) st.lw = 1;
+  recordSingle(q, key, ok, el || inp);
+  refreshCard(key);
+}
+
+/* ================= events ================= */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-subj],[data-go],[data-modal],[data-lang],[data-close],[data-act],[data-jump],[data-ch],[data-mis]');
+  if (!el) { if (e.target.id === 'modal') closeModal(); return; }
+  if (el.dataset.go) { e.preventDefault(); closeModal(); go(el.dataset.go); return; }
+  if (el.dataset.close !== undefined) { closeModal(); return; }
+  if (el.dataset.subj) { const P = PACKS[el.dataset.subj]; activate(P && P.group && R.grp && PACKS[R.grp[P.group]] ? R.grp[P.group] : el.dataset.subj); save(); go('city'); return; }
+  if (el.dataset.lang) { R.lang = el.dataset.lang; save(); rerenderKeep(); if (!$('#modal').hidden) { const m = $('#mbody').dataset.m; if (m) openSaved(m); } return; }
+  if (el.dataset.modal) { openSaved(el.dataset.modal); return; }
+  if (el.dataset.jump) { e.preventDefault(); jump(el.dataset.jump); return; }
+  if (el.dataset.ch) { const c = BC.chapters[+el.dataset.ch]; if (c.status === 'open') { if (c.pack && c.pack !== BC.P.key && PACKS[c.pack]) { activate(c.pack); save(); } go('chapter-6'); } else toast(t(c.status === 'closed' ? 'closedMsg' : 'soonMsg', {n: c.code || c.n})); return; }
+  if (el.dataset.mis && !el.dataset.act) { const n = +el.dataset.mis, st = mstate(n); if (!st.unlocked) { toast(t('lockMsg', {n: n - 1})); return; } go('learn', MIS[n - 1].anchor); return; }
+  const a = el.dataset.act, key = el.dataset.k;
+  const qid = key ? (key.includes(':') ? key.split(':')[1] : key) : null, q = qid ? QBY[qid] : null;
+  if (a === 'opt') { const i = +el.dataset.i, st = (S.ans[key] ||= {}); if (st.c) return; const ok = i === q.ans; if (!ok) { (st.w ||= []).push(i); st.lw = i; } recordSingle(q, key, ok, el); refreshCard(key); }
+  else if (a === 'mopt') { const i = +el.dataset.i, s = (TMP.sel[key] ||= []); const k = s.indexOf(i); k < 0 ? s.push(i) : s.splice(k, 1); refreshCardSoft(key); }
+  else if (a === 'mcheck') { const s = TMP.sel[key] || []; if (!s.length) return; const st = (S.ans[key] ||= {}); const ok = s.length === q.ans.length && q.ans.every(i => s.includes(i)); if (!ok) st.lw = q.ans.filter(i => !s.includes(i)).length + s.filter(i => !q.ans.includes(i)).length; recordSingle(q, key, ok, el); refreshCard(key); }
+  else if (a === 'inpchk') checkInput(key, el);
+  else if (a === 'hint') { const st = (S.ans[key] ||= {}); const i = +el.dataset.i; if (i >= (st.hn || 0)) { st.hn = i + 1; S.hints++; } refreshCardSoft(key, true); }
+  else if (a === 'model') { TMP.model[key] = !TMP.model[key]; refreshCardSoft(key); }
+  else if (a === 'selfsave') { const st = (S.ans[key] ||= {}); if (!st.done) pend('self'); st.done = true; const H = hist(qid); if (!H.x) { H.x = 1; addXP(5, el); } refreshCard(key); }
+  else if (a === 'chip') { TMP.sortSel[key] = TMP.sortSel[key] === +el.dataset.i ? null : +el.dataset.i; refreshCardSoft(key); }
+  else if (a === 'bkt') { const i = TMP.sortSel[key]; if (i == null) return; placeChip(key, i, +el.dataset.j, el); }
+  else if (a === 'read') { S.read[el.dataset.s] = !S.read[el.dataset.s]; if (S.read[el.dataset.s]) pend('read'); checkMissions(); save(); renderHeader(); el.outerHTML = `<button class="btn ${S.read[el.dataset.s] ? 'ghost' : ''} sm" data-act="read" data-s="${el.dataset.s}">${S.read[el.dataset.s] ? '✓ ' + t('readDone') : t('markRead')}</button>`; refreshMstats(); }
+  else if (a === 'flip') { TMP.flip = !TMP.flip; const v = BC.vocab[TMP.flash]; if (TMP.flip && !S.fl[v.id]) { S.fl[v.id] = 1; checkMissions(); save(); renderHeader(); refreshMstats(); } $('#flashbox').outerHTML = flashHtml(); }
+  else if (a === 'fprev' || a === 'fnext') { TMP.flash = (TMP.flash + (a === 'fnext' ? 1 : -1) + BC.vocab.length) % BC.vocab.length; TMP.flip = false; $('#flashbox').outerHTML = flashHtml(); }
+  else if (a === 'vt') { TMP.mround.sel = el.dataset.id; $('#marketbox').outerHTML = marketHtml(); }
+  else if (a === 'vd') { const R = TMP.mround; if (!R.sel) { toast(L() === 'vi' ? 'Hãy chọn một thuật ngữ trước.' : 'Pick a term first.'); return; }
+    const id = R.sel, ok = el.dataset.id === id, pid = 'vm-' + id, H = hist(pid); H.a++; ok ? H.c++ : H.i++;
+    const vm = (S.vm[id] ||= {}); if (vm.f === undefined && !R.miss[id]) { if (ok) vm.f = true; }
+    if (!ok) { R.miss[id] = 1; if (vm.f === undefined) vm.f = false; if (H.f === null) H.f = 0; el.classList.add('no'); setTimeout(() => el.classList.remove('no'), 400); save(); return; }
+    if (H.f === null) H.f = 1; vm.ok = true; R.ok.push(id); R.sel = null; award(pid, !R.miss[id], el); checkMissions(); save(); renderHeader(); refreshMstats(); $('#marketbox').outerHTML = marketHtml(); }
+  else if (a === 'vnew') { marketRound(); $('#marketbox').outerHTML = marketHtml(); }
+  else if (a === 'retry') { const n = +el.dataset.n; for (const qq of qOf(n)) if (isAuto(qq)) delete S.ans[qq.id]; if (n === 2) { for (const v of BC.vocab) delete S.vm[v.id]; TMP.mround = null; } save(); rerenderKeep(); }
+  else if (a === 'round') { buildRound(); save(); const box = $('[data-weak]'); if (box) box.outerHTML = weakHtml(); }
+  else if (a === 'savename') { const v = ($('#nm')?.value || '').trim(); if (!v) { $('#nm')?.focus(); return; }
+    if (GAS) { closeModal(); gasPush(); gasSwitch(v, el.dataset.then); return; } R.name = v.slice(0, 60); save(); if (cloud.db) push(); renderHeader(); closeModal(); const th = el.dataset.then; if (th) { const [vw, an] = th.split('|'); go(vw, an); } }
+  else if (a === 'reset') { $('#resetbox').innerHTML = `<p>${t('resetQ')}</p><button class="btn sm" style="background:var(--bad);box-shadow:0 4px 0 #8a3b2a" data-act="resetyes">${t('yes')}</button> <button class="btn ghost sm" data-act="resetno">${t('no')}</button>`; }
+  else if (a === 'resetno') { openSaved('profile'); }
+  else if (a === 'resetyes') { R.subj[BC.P.store] = fresh(); activate(BC.P.key); save(); if (cloud.db) push(); closeModal(); go('city'); }
+  else if (a === 'buy') { const b = BLDS.find(x => x.k === el.dataset.b); if (b && S.coins >= b.c && !S.own.includes(b.k)) { S.coins -= b.c; S.own.push(b.k); save(); renderHeader(); toast(`${tb(b.k)} ✓`); openSaved('tycoon'); if (route.cur === 'ch6') renderCh6(); } }
+  else if (a === 'csv') { window.claude.use('downloads').then(dl => dl && dl.save({filename: 'class-board-' + boardKey + '.csv', data: csvOf(boardRows, boardKey)})).catch(() => toast('CSV ✕')); }
+  else if (a === 'bsub') { boardKey = key; boardModal(key); }
+  else if (a === 'copycsv') { navigator.clipboard?.writeText(csvOf(boardRows, boardKey)).then(() => toast(t('copied'))).catch(() => toast('✕')); }
+});
+function refreshCardSoft(key) { const q = QBY[key.includes(':') ? key.split(':')[1] : key], ctx = key.includes(':') ? key.split(':')[0] : ''; const el = document.getElementById('q-' + key.replace(':', '-')); if (el) el.outerHTML = qCard(q, ctx); save(); }
+function placeChip(key, i, j, el) {
+  const id = key.includes(':') ? key.split(':')[1] : key, q = QBY[id], st = (S.ans[key] ||= {});
+  const ok = q.ans[i] === j; if (!ok) st.lw = 1; else delete st.lw;
+  recordRow(q, key, i, ok, el); TMP.sortSel[key] = null; refreshCard(key);
+}
+function openSaved(m) {
+  $('#mbody').dataset.m = m;
+  if (m === 'progress') openModal(progressModal());
+  else if (m === 'board') boardModal();
+  else if (m === 'how') openModal(howModal());
+  else if (m === 'profile') openModal(profileModal());
+  else if (m === 'tycoon') openModal(tycoonModal());
+  $('#mbody').dataset.m = m;
+}
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.act === 'msel') { const key = el.dataset.k, i = +el.dataset.i, q = QBY[key.includes(':') ? key.split(':')[1] : key]; if (el.value === '') return; const v = +el.value; const st = (S.ans[key] ||= {}); st.r ||= {}; (st.r[i] ||= {}).v = v; recordRow(q, key, i, v === q.ans[i], el); refreshCard(key); }
+  else if (el.dataset.act === 'inp') checkInput(el.dataset.k, el);
+  else if (el.dataset.act === 'sc') { const st = (S.ans[el.dataset.k] ||= {}); st.sc ||= []; const i = +el.dataset.i; const k = st.sc.indexOf(i); el.checked ? (k < 0 && st.sc.push(i)) : (k >= 0 && st.sc.splice(k, 1)); save(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#modal').hidden) closeModal();
+  const el = e.target;
+  if (e.key === 'Enter' && el.dataset?.act === 'inp') { e.preventDefault(); checkInput(el.dataset.k, el); }
+  if (e.key === 'Enter' && el.id === 'nm') { e.preventDefault(); $('[data-act="savename"]')?.click(); }
+  if ((e.key === 'Enter' || e.key === ' ') && (el.matches?.('.node,[data-act="flip"],.bkt'))) { e.preventDefault(); el.click(); }
+});
+let txtTimer;
+document.addEventListener('input', e => { const el = e.target; if (el.dataset.act === 'txt') { (S.ans[el.dataset.k] ||= {}).text = el.value; clearTimeout(txtTimer); txtTimer = setTimeout(save, 600); } });
+/* drag & drop for sorting (desktop); tap-to-place works everywhere */
+document.addEventListener('dragstart', e => { const c = e.target.closest?.('[data-act="chip"]'); if (c) { e.dataTransfer.setData('text/plain', c.dataset.k + '|' + c.dataset.i); } });
+document.addEventListener('dragover', e => { const b = e.target.closest?.('.bkt'); if (b) { e.preventDefault(); b.classList.add('over'); } });
+document.addEventListener('dragleave', e => { const b = e.target.closest?.('.bkt'); if (b) b.classList.remove('over'); });
+document.addEventListener('drop', e => { const b = e.target.closest?.('.bkt'); if (!b) return; e.preventDefault(); b.classList.remove('over'); const [k, i] = (e.dataTransfer.getData('text/plain') || '').split('|'); if (k === b.dataset.k && i !== undefined) placeChip(k, +i, +b.dataset.j, b); });
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h === 'city' || h === 'chapter-6' || h === 'learn') go(h); });
+window.addEventListener('resize', () => { const hh = $('header.top').offsetHeight; document.documentElement.style.setProperty('--hh', hh + 'px'); });
+
+/* ================= start ================= */
+const h0 = location.hash.slice(1);
+activate(R.cur);
+route.cur = h0 === 'chapter-6' ? 'ch6' : h0 === 'learn' ? 'learn' : 'city';
+if (route.cur !== 'city' && !R.name) route.cur = 'city';
+render();
+if (route.cur === 'city') setTimeout(() => { const n = $('#ch6node'); if (n) { const r = n.getBoundingClientRect(); scrollTo({top: scrollY + r.top - innerHeight / 2 + 40, behavior: 'instant'}); } }, 60);
+if (GAS) {
+  gcall('getStudents').then(list => { gas.roster = list || []; if (!R.name || !gas.roster.includes(R.name)) { R.name = ''; nameModal(); } else gasSwitch(R.name); }).catch(() => { gas.status = 'err'; });
+  window.addEventListener('beforeunload', () => { if (Object.keys(gas.pend).length) gasPush(); });
+} else initCloud();
+}

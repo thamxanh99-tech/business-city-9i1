@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business City – 9I1</title>
+<meta name="claude:search" content="Business City is a Duolingo-style learning app for Cambridge IGCSE with four subjects: Business Studies (Chapter 6 Motivating employees), Mathematics (Chapter 8 Introduction to probability), Combined Science (Chemistry C1 States of matter) and English as a Second Language (Unit 8 Work, Unit 9 Communication). Students travel a winding city map of chapters, then complete missions: bilingual reading, vocabulary flashcards, summary tables, Coursebook and Workbook exercises, mini-games and revision of mistakes. It tracks XP, coins, levels, achievements and a teacher class board, in English or Vietnamese.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly, encouraging, like a game for 15-year-olds but precise about exam content.
+   IDEA: a little business city you travel through; each chapter is a building on a winding street.
+   PICTURE: vertical illustrated city map; inside Chapter 6 a smaller street of 7 mission stations.
+   COLOUR and TYPE: navy, teal, sage, cream, muted gold, terracotta (from the brief); Fredoka titles, Nunito body.
+   LAYOUT: compact sticky header with stats; one centred column (max 1100px); modals for dashboards. */
+:root{color-scheme:light;--navy:#243B53;--teal:#438C83;--sage:#DCE9DF;--cream:#F8F5EC;--gold:#E8B85C;--terra:#C77D63;--ink:#1f2f40;--mute:#5d6b78;--line:#d9d3c3;--card:#fffdf7;--ok:#2f8a5b;--bad:#b9533d}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:120px}
+body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:Fredoka,Nunito,sans-serif;line-height:1.15;margin:0 0 .4em;color:var(--navy);font-weight:600}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 18px;border-radius:14px;border:0;background:var(--teal);color:#fff;font-weight:800;box-shadow:0 4px 0 #2f6b63;transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #2f6b63}
+.btn.gold{background:var(--gold);color:var(--navy);box-shadow:0 4px 0 #c0933c}
+.btn.ghost{background:#fff;color:var(--navy);box-shadow:0 3px 0 var(--line);border:2px solid var(--line)}
+.btn.sm{min-height:36px;padding:4px 12px;font-size:14px;border-radius:11px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:13px;font-weight:700;background:var(--sage);color:var(--navy);white-space:nowrap}
+.chip.cb{background:#e6eef7}.chip.wb{background:#f6e3da}.chip.app{background:#f4ead0}
+.muted{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header.top{position:sticky;top:0;z-index:40;background:rgba(248,245,236,.96);backdrop-filter:blur(6px);border-bottom:2px solid var(--line)}
+.bar{max-width:1100px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:8px max(3vw,12px)}
+.brand{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;text-align:left;color:inherit}
+.brand b{font-family:Fredoka;font-size:20px;color:var(--navy);display:block;line-height:1}
+.brand small{font-size:12px;color:var(--mute);font-weight:700}
+nav.links{margin-left:auto;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav.links button{flex:none;background:none;border:0;min-height:40px;padding:4px 10px;border-radius:10px;font-weight:700;color:var(--navy);font-size:14px}
+nav.links button:hover{background:var(--sage)}
+.lang{display:flex;border:2px solid var(--line);border-radius:12px;overflow:hidden;flex:none}
+.lang button{border:0;background:#fff;min-height:36px;padding:2px 9px;font-weight:800;font-size:13px;color:var(--mute)}
+.lang button[aria-pressed=true]{background:var(--navy);color:#fff}
+.avatar{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:var(--terra);color:#fff;font-weight:800;font-family:Fredoka;font-size:17px}
+.stats{max-width:1100px;margin:0 auto;display:flex;gap:6px 14px;flex-wrap:wrap;padding:0 max(3vw,12px) 7px;font-size:14px;font-weight:700;color:var(--navy)}
+.stats span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.stats svg{width:18px;height:18px}
+.pbar{height:8px;width:90px;background:#e8e2d2;border-radius:9px;overflow:hidden;display:inline-block}
+.pbar i{display:block;height:100%;background:var(--teal);border-radius:9px}
+@media(max-width:760px){nav.links .lbl{display:none}.brand small{display:none}nav.links button{padding:4px 7px}.brand b{white-space:nowrap}.stats .muted{display:none}.bar{gap:6px}}
+@media(max-width:440px){.brand>span{display:none}}
+</style>
+<header class="top">
+  <div class="bar">
+    <button class="brand" data-go="city" aria-label="Business City home">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="10" fill="#243B53"/><rect x="9" y="17" width="8" height="15" rx="2" fill="#E8B85C"/><rect x="19" y="10" width="12" height="22" rx="2" fill="#438C83"/><rect x="22" y="14" width="2.5" height="3" fill="#DCE9DF"/><rect x="26" y="14" width="2.5" height="3" fill="#DCE9DF"/><rect x="22" y="20" width="2.5" height="3" fill="#DCE9DF"/><rect x="26" y="20" width="2.5" height="3" fill="#DCE9DF"/><path d="M7 32h26" stroke="#F8F5EC" stroke-width="2" stroke-linecap="round"/></svg>
+      <span><b>Business City</b><small>Cambridge IGCSE Business Studies</small></span>
+    </button>
+    <nav class="links" aria-label="Main">
+      <button data-modal="progress"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V12M10 20V6M16 20v-9M22 20H2" stroke="#243B53" stroke-width="2.4" stroke-linecap="round"/></svg> <span class="lbl" data-t="nav.progress">My Progress</span></button>
+      <button data-modal="board"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v9h14v-9M10 19v-5h4v5" fill="none" stroke="#243B53" stroke-width="2" stroke-linejoin="round"/></svg> <span class="lbl" data-t="nav.board">Class Board</span></button>
+      <button data-modal="how"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="#243B53" stroke-width="2"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17v.5" fill="none" stroke="#243B53" stroke-width="2" stroke-linecap="round"/></svg> <span class="lbl" data-t="nav.how">How to Play</span></button>
+    </nav>
+    <div class="lang" role="group" aria-label="Language">
+      <button data-lang="en" aria-pressed="true" title="English Only">🇬🇧 EN</button>
+      <button data-lang="vi" aria-pressed="false" title="Tiếng Việt">🇻🇳 VI</button>
+    </div>
+    <button class="avatar" data-modal="profile" id="avatar" aria-label="Student profile">?</button>
+  </div>
+  <div class="stats" id="stats" aria-live="polite"></div>
+</header>
+
+<style>
+main{max-width:1100px;margin:0 auto;padding:0 max(3vw,12px) 80px}
+.view{display:none}.view.on{display:block}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;text-align:center;padding:22px 0 6px}
+.hero h1{font-size:clamp(28px,5vw,44px);margin:0}
+.hero p{margin:0;color:var(--teal);font-weight:800;font-family:Fredoka;font-size:18px}
+.mapwrap{position:relative;max-width:560px;margin:0 auto}
+.mapwrap svg{display:block;width:100%;height:auto}
+.node{cursor:pointer}
+.node:focus-visible{outline:none}
+.node:focus-visible .sign rect{stroke:var(--gold);stroke-width:4}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.here{animation:bob 1.8s ease-in-out infinite;transform-box:fill-box}
+@keyframes drive{from{offset-distance:0%}to{offset-distance:100%}}
+.dock{position:sticky;bottom:12px;z-index:20;margin:10px auto 0;max-width:560px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#fff;border:3px solid var(--teal);border-radius:18px;padding:10px 14px;box-shadow:0 6px 0 rgba(36,59,83,.15)}
+.dock .row{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:700;color:var(--navy);margin-top:4px}
+.note{font-size:13px;color:var(--mute);text-align:center;margin:10px auto;max-width:560px}
+</style>
+<main>
+  <section class="view" id="v-city" aria-label="Business City map">
+    <div class="hero"></div>
+    <div class="mapwrap" id="citymap"></div>
+  </section>
+
+  <section class="view" id="v-ch6" aria-label="Chapter 6 missions"></section>
+  <section class="view" id="v-learn" aria-label="Chapter 6 learning page"></section>
+</main>
+
+<style>
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 18px;border-radius:14px;font-weight:800;z-index:90;box-shadow:0 6px 0 rgba(0,0,0,.18);max-width:92vw;text-align:center}
+.xpfly{position:fixed;z-index:95;font-family:Fredoka;font-weight:700;color:var(--teal);font-size:20px;pointer-events:none;animation:fly 1.1s ease-out forwards}
+@keyframes fly{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-50px)}}
+.modal{position:fixed;inset:0;z-index:80;background:rgba(36,59,83,.45);display:flex;align-items:flex-start;justify-content:center;padding:4vh 10px;overflow-y:auto}
+.modal[hidden]{display:none}
+.mbox{background:var(--cream);border-radius:22px;width:min(860px,100%);padding:20px clamp(14px,3vw,28px) 26px;border:3px solid var(--navy);position:relative}
+.mclose{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;font-size:22px;font-weight:800;color:var(--navy)}
+</style>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mtitle"><div class="mbox"><button class="mclose" data-close aria-label="Close">×</button><div id="mbody"></div></div></div>
+<div id="toastbox"></div>
+
+<script src="data.js"></script>
+<script src="q_book.js"></script>
+<script src="q_extra.js"></script>
+<script src="packs.js"></script>
+<script src="math.js"></script>
+<script src="sci.js"></script>
+<script src="english.js"></script>
+<link rel="stylesheet" href="app.css">
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
