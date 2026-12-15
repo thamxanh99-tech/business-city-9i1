@@ -1071,7 +1071,8 @@ async function gasBoard() {
   try { R.stats[BC.P.key] = subjStats(); if (R.name) await gasPush(); } catch (e) {}
   let rows;
   try { rows = await gcall('getBoard'); } catch (e) { $('#boardbox').innerHTML = `<div class="info">${t('sync_err')}</div>`; return; }
-  rows = (rows || []).map(r => r.name === R.name ? Object.assign({}, r, {stats: Object.assign({}, r.stats, R.stats), last: new Date().toISOString(), xp: Math.max(r.xp || 0, PACK_KEYS.reduce((a, k) => a + ((R.subj[PACKS[k].store] || {}).xp || 0), 0))}) : r);
+  rows = (rows || []).filter(r => r.name === R.name || !/\(test\)/i.test(r.name));
+  rows = rows.map(r => r.name === R.name ? Object.assign({}, r, {stats: Object.assign({}, r.stats, R.stats), last: new Date().toISOString(), xp: Math.max(r.xp || 0, PACK_KEYS.reduce((a, k) => a + ((R.subj[PACKS[k].store] || {}).xp || 0), 0))}) : r);
   const B = boardCalc(rows), me = B.find(r => r.name === R.name), n = B.length, keys = SUBJ_KEYS();
   let mine = '';
   if (me) { const adv = myAdvice(me);
