@@ -700,6 +700,37 @@ function hintsHtml(q, key) {
   return `<div class="hints">${n < H.length ? `<button class="btn ghost sm" data-act="hint" data-k="${key}" data-i="${n}">💡 ${t('hint')}${n ? ' ' + (n + 1) : ''}</button>` : ''}</div>${H.slice(0, n).map((h, i) => `<div class="hint"><b>${t('hint')} ${i + 1}:</b> ${h}</div>`).join('')}`;
 }
 function caseBox(q, open) { const a = BC.acts[q.act]; if (!a || !tx(a)) return ''; return `<details class="ans" ${open ? 'open' : ''}><summary>${t('caseLbl')}: ${esc(a.label)}${a.title ? ' – ' + esc(a.title) : ''}</summary><div>${biO(a)}</div></details>`; }
+
+/* ===== full feedback: correct answer + bilingual explanation + evidence (shown after every answer) ===== */
+function ansText(q, lg) {
+  const T2 = lg === 'vi' ? q.v : q.e, O = T2.o || (q.e.o) || [];
+  if (q.type === 'mcq' || q.type === 'tf') return `${String.fromCharCode(65 + q.ans)}. ${O[q.ans]}`;
+  if (q.type === 'multi') return q.ans.map(i => `${String.fromCharCode(65 + i)}. ${O[i]}`).join('<br>');
+  if (q.type === 'calc') return esc(String(q.ansT != null ? q.ansT : q.ans)) + (q.unit ? ' ' + esc(q.unit) : '');
+  if (q.type === 'fill') return esc(Array.isArray(q.ans) ? q.ans[0] : q.ans);
+  if (q.type === 'match') return q.rows[lg].map((r, i) => `${r} → <b>${q.choices[lg][q.ans[i]]}</b>`).join('<br>');
+  if (q.type === 'sort') return q.buckets[lg].map((b, j) => `<b>${b}:</b> ${q.items[lg].filter((x, i) => q.ans[i] === j).join('; ')}`).join('<br>');
+  return '';
+}
+function evidenceHtml(q) {
+  const vi = L() === 'vi', a = q.act && BC.acts[q.act], sub = SUB[q.sub];
+  const srcN = q.src === 'Coursebook' ? 'Coursebook' : q.src === 'Workbook' ? 'Workbook' : q.src === 'Practice Book' ? 'Practice Book' : null;
+  const pg = q.pg || (a && a.pg) || (sub && sub.p) || '';
+  let src = srcN ? `${srcN} ${vi ? 'tr.' : 'p.'} ${esc(pg)}${q.qn ? ' · ' + esc(q.qn) : a ? ' · ' + esc(a.label) : ''}` : `${vi ? 'Câu hỏi biên soạn dựa trên' : 'App question based on'} ${(BC.c6.pages || '').split('·')[0].trim().replace(/pp?\. [0-9–-]+/, '')} ${sub ? (vi ? 'tr. ' : 'p. ') + esc(sub.p) : ''}`;
+  const caseTxt = a && a.title && (a.en || a.vi) ? `<details class="fbcase"><summary>${vi ? 'Đọc lại tình huống' : 'Re-read the case'}: ${esc(a.title)}</summary><p>${a[vi ? 'vi' : 'en']}</p><p class="fbo">${a[vi ? 'en' : 'vi']}</p></details>` : '';
+  const jump = sub ? ` · <a href="#" data-jump="sub-${q.sub}">${vi ? 'Xem lại mục' : 'Review section'} ${sn(q.sub)} ${esc(tx(sub))}</a>` : '';
+  return `<div class="fbev"><b>📖 ${vi ? 'Căn cứ (Evidence)' : 'Evidence (Căn cứ)'}:</b> ${src}${jump}${caseTxt}</div>`;
+}
+function fbFull(q, ok, first, extra = '') {
+  const vi = L() === 'vi', lg1 = vi ? 'vi' : 'en', lg2 = vi ? 'en' : 'vi';
+  const verdict = ok ? (first ? t('correct') : t('correct2')) : t('incorrect') + '.';
+  const at = ansText(q, lg1), at2 = ansText(q, lg2);
+  const ex1 = (vi ? q.v : q.e).e, ex2 = (vi ? q.e : q.v).e;
+  return `<div class="fb ${ok ? 'ok' : 'no'}"><b class="v">${verdict}</b> ${extra}
+    ${at ? `<div class="fbans"><b>✅ ${vi ? 'Đáp án đúng' : 'Correct answer'}:</b><div>${at}</div>${at2 && at2 !== at ? `<div class="fbo">${at2}</div>` : ''}</div>` : ''}
+    ${ex1 || ex2 ? `<div class="fbex"><b>💬 ${vi ? 'Giải thích' : 'Explanation'}:</b><div><span class="lg">${vi ? 'VI' : 'EN'}</span> ${ex1 || ''}</div>${ex2 && ex2 !== ex1 ? `<div class="fbo"><span class="lg">${vi ? 'EN' : 'VI'}</span> ${ex2}</div>` : ''}</div>` : ''}
+    ${evidenceHtml(q)}${ok ? '' : `<div class="fbretry">${vi ? '👉 Đọc giải thích rồi chọn lại đáp án đúng để hoàn thành câu này (kết quả lần đầu vẫn được ghi nhận).' : '👉 Read the explanation, then give the correct answer to complete this question (your first-try result is still recorded).'}</div>`}</div>`;
+}
 function qCard(q, ctx = '') {
   const key = ctx ? ctx + ':' + q.id : q.id, st = S.ans[key] || {}, Q = qt(q);
   let body = '';
@@ -707,37 +738,38 @@ function qCard(q, ctx = '') {
   if (q.type === 'mcq' || q.type === 'tf') {
     body = `<div class="opts">${Q.o.map((o, i) => { const right = st.c && i === q.ans, wrong = (st.w || []).includes(i);
       return `<button class="opt ${right ? 'right' : ''} ${wrong ? 'wrong' : ''}" data-act="opt" data-k="${key}" data-i="${i}" ${st.c || wrong ? 'disabled' : ''}><span class="k">${String.fromCharCode(65 + i)}</span><span>${o}</span></button>`; }).join('')}</div>`;
-    if (st.c) body += `<div class="fb ok"><b class="v">${st.f ? t('correct') : t('correct2')}</b> ${qbi(q, 'e')}</div>`;
-    else if (st.lw != null) body += `<div class="fb no"><b class="v">${t('incorrect')}.</b> ${Q.w && Q.w[st.lw] ? qbiA(q, 'w', st.lw) + ' ' : ''}${t('tryAgain')}</div>`;
+    if (st.c) body += fbFull(q, true, st.f);
+    else if (st.lw != null) body += fbFull(q, false, false, Q.w && Q.w[st.lw] ? qbiA(q, 'w', st.lw) : '');
   } else if (q.type === 'multi') {
     const sel = TMP.sel[key] || [];
     body = `<div class="opts">${Q.o.map((o, i) => { const right = st.c && q.ans.includes(i);
       return `<button class="opt ${right ? 'right' : ''} ${sel.includes(i) && !st.c ? 'sel' : ''}" data-act="mopt" data-k="${key}" data-i="${i}" aria-pressed="${sel.includes(i)}" ${st.c ? 'disabled' : ''}><span class="k">${sel.includes(i) || right ? '✓' : ''}</span><span>${o}</span></button>`; }).join('')}</div>
       ${st.c ? '' : `<div style="margin-top:10px"><button class="btn sm" data-act="mcheck" data-k="${key}">${t('check')}</button></div>`}`;
-    if (st.c) body += `<div class="fb ok"><b class="v">${st.f ? t('correct') : t('correct2')}</b> ${qbi(q, 'e')}</div>`;
-    else if (st.lw != null) body += `<div class="fb no"><b class="v">${t('incorrect')}.</b> ${st.lw} ${L() === 'vi' ? 'lựa chọn chưa đúng hoặc còn thiếu.' : 'choice(s) wrong or missing.'} ${t('tryAgain')}</div>`;
+    if (st.c) body += fbFull(q, true, st.f);
+    else if (st.lw != null) body += fbFull(q, false, false, `${st.lw} ${L() === 'vi' ? 'lựa chọn chưa đúng hoặc còn thiếu.' : 'choice(s) wrong or missing.'}`);
   } else if (q.type === 'fill' || q.type === 'calc') {
     const pre = q.unit === '$' ? '<b>$</b>' : '', post = q.unit && q.unit !== '$' ? `<b>${esc(q.unit)}</b>` : '';
     body = `<div class="inrow">${pre}<input data-act="inp" data-k="${key}" value="${esc(st.val || '')}" ${st.c ? 'disabled' : ''} class="${st.c ? 'ok' : st.lw != null ? 'no' : ''}" inputmode="${q.type === 'calc' ? 'decimal' : 'text'}" aria-label="${t('yourAns')}" autocomplete="off">${post}${st.c ? '' : `<button class="btn sm" data-act="inpchk" data-k="${key}">${t('check')}</button>`}</div>`;
-    if (st.c) body += `<div class="fb ok"><b class="v">${st.f ? t('correct') : t('correct2')}</b> ${qbi(q, 'e')}</div>`;
-    else if (st.lw != null) body += `<div class="fb no"><b class="v">${t('incorrect')}.</b> ${t('tryAgain')}</div>`;
+    if (st.c) body += fbFull(q, true, st.f);
+    else if (st.lw != null) body += fbFull(q, false, false);
   } else if (q.type === 'match') {
     const R = q.rows[L()], C = q.choices[L()];
     body = R.map((r, i) => { const rr = st.r?.[i] || {}; return `<div class="mrow"><div>${r}</div><select data-act="msel" data-k="${key}" data-i="${i}" class="${rr.ok ? 'ok' : rr.v != null ? 'no' : ''}" ${rr.ok ? 'disabled' : ''} aria-label="${esc(r)}"><option value="">${t('pick')}</option>${C.map((c, j) => `<option value="${j}" ${rr.v === j ? 'selected' : ''}>${c}</option>`).join('')}</select><span aria-hidden="true">${rr.ok ? gsvg('check') : ''}</span></div>`; }).join('');
-    if (st.c) body += `<div class="fb ok"><b class="v">${st.f ? t('correct') : t('correct2')}</b> ${qbi(q, 'e')}</div>`;
+    if (st.c) body += fbFull(q, true, st.f);
+    else if (Object.values(st.r || {}).some(r => r.v != null && !r.ok)) body += fbFull(q, false, false);
   } else if (q.type === 'sort') {
     const I = q.items[L()], B = q.buckets[L()], placed = st.r || {}, sel = TMP.sortSel[key];
     body = `<div class="sortbox"><div class="pool" data-pool="${key}">${I.map((it, i) => placed[i]?.ok ? '' : `<button class="${sel === i ? 'sel' : ''}" data-act="chip" data-k="${key}" data-i="${i}" draggable="true">${it}</button>`).join('') || `<span class="muted">✓</span>`}</div>
       <div class="bkts">${B.map((b, j) => `<div class="bkt" data-act="bkt" data-k="${key}" data-j="${j}" role="button" tabindex="0"><h5>${b}</h5><div class="in">${I.map((it, i) => placed[i]?.ok && q.ans[i] === j ? `<span>${it}</span>` : '').join('')}</div></div>`).join('')}</div></div>`;
-    if (st.c) body += `<div class="fb ok"><b class="v">${st.f ? t('correct') : t('correct2')}</b> ${qbi(q, 'e')}</div>`;
-    else if (st.lw != null) body += `<div class="fb no"><b class="v">${t('incorrect')}.</b> ${t('tryAgain')}</div>`;
+    if (st.c) body += fbFull(q, true, st.f);
+    else if (st.lw != null) body += fbFull(q, false, false);
   } else if (q.type === 'struct') {
     const showM = TMP.model[key], chk = st.sc || [];
     const items = [...(Q.ms || []), ...T[L()].chkGeneric];
     body = `<div class="struct"><textarea data-act="txt" data-k="${key}" aria-label="${t('yourAns')}" placeholder="${t('yourAns')}…">${esc(st.text || '')}</textarea>
       <p class="muted" style="font-size:14px;margin:6px 0">${t('noAutoMark')}</p>
       <button class="btn ghost sm" data-act="model" data-k="${key}">${showM ? t('hideModel') : t('showModel')}</button>
-      ${showM ? `<div class="model"><b>${t('model')}</b>${biBlock(q.e.model, q.v.model)}</div><div><b>${t('ms')}</b><ul class="ms">${msBi(q)}</ul></div>
+      ${showM ? `<div class="model"><b>${t('model')}</b>${L() === 'vi' ? q.v.model : q.e.model}<div class="fbo"><span class="lg">${L() === 'vi' ? 'EN' : 'VI'}</span>${L() === 'vi' ? q.e.model : q.v.model}</div></div>${evidenceHtml(q)}<div><b>${t('ms')}</b><ul class="ms">${msBi(q)}</ul></div>
         <div class="selfchk"><b>${t('selfchk')}</b>${items.map((m, i) => `<label><input type="checkbox" data-act="sc" data-k="${key}" data-i="${i}" ${chk.includes(i) ? 'checked' : ''}> <span>${m}</span></label>`).join('')}</div>
         <button class="btn sm" data-act="selfsave" data-k="${key}">${st.done ? '✓ ' + t('selfDone') : t('saveSelf')}</button>` : ''}
       ${st.done ? ` <span class="donechip">✓ ${t('selfDone')} (${chk.length}/${items.length})</span>` : ''}</div>`;

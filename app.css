@@ -289,3 +289,13 @@ body.mono #p2 .tr,body.mono #p3 .tr,body.mono #p2 .trb,body.mono #p3 .trb,body.m
 .ipaRow{display:flex;align-items:center;justify-content:center;gap:8px;margin:4px 0}
 .vimean{font-weight:800;color:var(--terra);margin-top:2px}
 .ttbl .ipa{font-size:13px}
+
+.fbans,.fbex,.fbev{margin-top:8px;padding-top:7px;border-top:1px dashed rgba(36,59,83,.18);font-size:14.5px;line-height:1.5}
+.fbans>div,.fbex>div{margin-top:3px}
+.fbo{color:#486581;font-style:italic;margin-top:4px}
+.fb .lg{display:inline-block;font-size:11px;font-weight:700;background:#243B53;color:#fff;border-radius:5px;padding:0 5px;margin-right:5px;font-style:normal;vertical-align:1px}
+.fbev{font-size:13.5px;color:#334e68}
+.fbev a{font-weight:600}
+.fbcase{margin-top:6px}.fbcase summary{cursor:pointer;font-weight:600}.fbcase p{margin:6px 0}
+.fbretry{margin-top:7px;font-weight:600;color:var(--bad)}
+.model .fbo{margin-top:10px;padding-top:8px;border-top:1px dashed rgba(36,59,83,.18)}
