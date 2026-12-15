@@ -622,7 +622,7 @@ function renderCity() {
 `;
   $('#citymap').innerHTML = s;
   const dl = new Date(DEADLINE + 'T23:59:59+07:00'), days = Math.ceil((dl - Date.now()) / 86400000);
-  const prog = TAB_KEYS.map(k => { const kk = PACKS[k].group && R.grp && PACKS[R.grp[PACKS[k].group]] ? R.grp[PACKS[k].group] : k; const v = kk === BC.P.key ? pct() : ((R.stats[kk] || {}).pct || 0); return `<span class="${v >= 100 ? 'ok' : ''}">${esc(tx(PACKS[k].groupName || PACKS[k].subject))} ${v}%</span>`; }).join('');
+  const prog = TAB_KEYS.map(k => { const v = grpPct(R.stats, k, pct()); return `<span class="${v >= 100 ? 'ok' : ''}">${esc(tx(PACKS[k].groupName || PACKS[k].subject))} ${v}%</span>`; }).join('');
   const dlTxt = L() === 'vi' ? `Hạn hoàn thành cả ${TAB_KEYS.length} môn: <b>04/01/2027</b> · ${days > 0 ? 'còn ' + days + ' ngày' : 'đã hết hạn'}` : `Finish all ${TAB_KEYS.length} subjects by <b>4 January 2027</b> · ${days > 0 ? days + ' days left' : 'deadline passed'}`;
   $('#v-city .hero').innerHTML = `<h1>${esc(BC.P.brand.name)}</h1><p>${esc(BC.P.slogan || 'Learn. Build Your Future.')}</p><div class="deadline ${days <= 7 ? 'soon' : ''}">⏰ ${dlTxt}<div class="dlprog">${prog}</div>${GAS ? `<button class="btn sm gold" data-modal="board" style="margin-top:8px">🏆 ${L() === 'vi' ? 'Xem bảng xếp hạng' : 'See the leaderboard'}</button>` : ''}</div><div class="subjtabs" role="group" aria-label="Subject">${TAB_KEYS.map(k => `<button data-subj="${k}" aria-pressed="${tabOn(k)}">${gsvg(PACKS[k].icon || 'book', 'sico')}${esc(tx(PACKS[k].groupName || PACKS[k].subject))}</button>`).join('')}</div>`;
 }
@@ -1033,7 +1033,9 @@ function boardTable(rows, key) {
 const boardTabs = key => `<div class="tabs" style="position:static">${PACK_KEYS.map(k => `<button class="${k === key ? 'on' : ''}" data-act="bsub" data-k="${k}">${esc(tx(PACKS[k].subject))}</button>`).join('')}</div>`;
 let boardRows = [];
 /* ---------- class leaderboard (Apps Script / Vercel) ---------- */
-const SUBJ_KEYS = () => TAB_KEYS.map(k => PACKS[k].group && R.grp && PACKS[R.grp[PACKS[k].group]] ? R.grp[PACKS[k].group] : k);
+const SUBJ_KEYS = () => TAB_KEYS.slice();
+const GRP = k => PACK_KEYS.filter(j => j === k || (PACKS[k].group && PACKS[j].group === PACKS[k].group));
+const grpPct = (st, k, cur) => { const g = GRP(k); return Math.round(g.reduce((a, j) => a + (cur && j === BC.P.key ? cur : ((st[j] && st[j].pct) || 0)), 0) / g.length); };
 function agoTxt(iso) {
   if (!iso) return L() === 'vi' ? 'chưa vào' : 'never';
   const d = new Date(iso), mins = Math.round((Date.now() - d) / 60000), vi = L() === 'vi';
@@ -1045,8 +1047,8 @@ function agoTxt(iso) {
 }
 function boardCalc(rows) {
   const keys = SUBJ_KEYS();
-  const out = rows.map(r => { const st = r.stats || {}; const per = keys.map(k => (st[k] && st[k].pct) || 0);
-    const accs = keys.map(k => st[k] && st[k].acc).filter(v => v !== null && v !== undefined);
+  const out = rows.map(r => { const st = r.stats || {}; const per = keys.map(k => grpPct(st, k));
+    const accs = PACK_KEYS.map(k => st[k] && st[k].acc).filter(v => v !== null && v !== undefined);
     return Object.assign({}, r, {per, done: Math.round(per.reduce((a, b) => a + b, 0) / keys.length), acc: accs.length ? Math.round(accs.reduce((a, b) => a + b, 0) / accs.length) : null}); });
   out.sort((a, b) => (b.done - a.done) || ((b.acc ?? -1) - (a.acc ?? -1)) || ((b.xp || 0) - (a.xp || 0)) || a.name.localeCompare(b.name));
   out.forEach((r, i) => r.rank = i && r.done === out[i - 1].done && r.acc === out[i - 1].acc && (r.xp || 0) === (out[i - 1].xp || 0) ? out[i - 1].rank : i + 1);
@@ -1054,9 +1056,9 @@ function boardCalc(rows) {
 }
 function myAdvice(me) {
   const keys = SUBJ_KEYS(), vi = L() === 'vi', weak = [], todo = [];
-  keys.forEach((k, i) => { const P = PACKS[k], st = (me.stats || {})[k] || {};
-    (st.weak || []).forEach(id => { const s = (P.subs || []).find(x => x.id === id); if (s) weak.push(`<b>${esc(tx(P.groupName || P.subject))}</b> · ${esc(s.no || '')} ${esc(tx(s))}`); });
-    if (me.per[i] < 100) todo.push({k, p: me.per[i]}); });
+  PACK_KEYS.forEach(k => { const P = PACKS[k], st = (me.stats || {})[k] || {};
+    (st.weak || []).forEach(id => { const s = (P.subs || []).find(x => x.id === id); if (s) weak.push(`<b>${esc(tx(P.groupName || P.subject))}</b> · ${esc(s.no || '')} ${esc(tx(s))}`); }); });
+  keys.forEach((k, i) => { if (me.per[i] < 100) todo.push({k, p: me.per[i]}); });
   todo.sort((a, b) => a.p - b.p);
   const tips = todo.slice(0, 2).map(x => `${vi ? 'Làm tiếp' : 'Continue'} <b>${esc(tx(PACKS[x.k].groupName || PACKS[x.k].subject))}</b> (${x.p}%)`);
   if (weak.length) tips.push(vi ? 'Vào nhiệm vụ cuối <b>Làm chủ / Ôn câu sai</b> để ôn các phần yếu' : 'Use the last mission (Mastery) to revise your weak sections');
@@ -1069,7 +1071,7 @@ async function gasBoard() {
   try { R.stats[BC.P.key] = subjStats(); if (R.name) await gasPush(); } catch (e) {}
   let rows;
   try { rows = await gcall('getBoard'); } catch (e) { $('#boardbox').innerHTML = `<div class="info">${t('sync_err')}</div>`; return; }
-  rows = (rows || []).map(r => r.name === R.name ? Object.assign({}, r, {stats: Object.assign({}, r.stats, R.stats), last: new Date().toISOString(), xp: Math.max(r.xp || 0, SUBJ_KEYS().reduce((a, k) => a + ((R.subj[PACKS[k].store] || {}).xp || 0), 0))}) : r);
+  rows = (rows || []).map(r => r.name === R.name ? Object.assign({}, r, {stats: Object.assign({}, r.stats, R.stats), last: new Date().toISOString(), xp: Math.max(r.xp || 0, PACK_KEYS.reduce((a, k) => a + ((R.subj[PACKS[k].store] || {}).xp || 0), 0))}) : r);
   const B = boardCalc(rows), me = B.find(r => r.name === R.name), n = B.length, keys = SUBJ_KEYS();
   let mine = '';
   if (me) { const adv = myAdvice(me);
