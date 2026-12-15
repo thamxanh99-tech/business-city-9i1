@@ -10,7 +10,7 @@ const STUDENTS = ['Betty', 'Ally', 'Tina', 'Hannah', 'Elsa', 'Jessica', 'Katie',
 const TZ = 'Asia/Ho_Chi_Minh';
 const MIN_PER_WEEK = 10;          // số câu tối thiểu mỗi tuần để được tính "Đạt"
 const CHUNK = 45000;              // một ô Google Sheet chứa tối đa 50 000 ký tự
-const SUBJ = {business: 'Business', math: 'Toán Ch8', math9: 'Toán Ch9', science: 'Science', english9: 'English'};
+const SUBJ = {business: 'Business Ch6', business7: 'Business Ch7', math: 'Toán Ch8', math9: 'Toán Ch9', science: 'Science', english9: 'English'};
 
 function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
 function sh_(name) { return ss_().getSheetByName(name); }
@@ -169,14 +169,15 @@ function saveProgress(name, json, sumJson) {
 function updateOverviewRow_(name, sum, now) {
   const tq = sh_('TongQuan'), r = rowOf_(tq, name, true);
   const st = sum.stats || {}, g = k => st[k] ? st[k].pct + '%' : '';
+  const bp = ['business', 'business7'].filter(k => st[k]).map(k => st[k].pct), busPct = bp.length ? Math.round(bp.reduce((a, b) => a + b, 0) / 2) : 0;
   const mp = ['math', 'math9'].filter(k => st[k]).map(k => st[k].pct), mathPct = mp.length ? Math.round(mp.reduce((a, b) => a + b, 0) / 2) : 0;
   const accs = Object.keys(st).filter(k => st[k] && st[k].acc != null).map(k => st[k].acc);
   const weak = Object.keys(st).filter(k => st[k] && st[k].weak && st[k].weak.length).map(k => (SUBJ[k] || k) + ': ' + st[k].weak.join(', '));
   if (tq.getRange(1, 13).getValue() !== 'English %') tq.getRange(1, 13, 1, 2).setValues([['English %', 'TB 4 môn % (hạn 04/01/2027)']]).setFontWeight('bold').setBackground('#243B53').setFontColor('#ffffff');
-  const four = [st.business ? st.business.pct : 0, mathPct, st.science ? st.science.pct : 0, st.english9 ? st.english9.pct : 0];
+  const four = [busPct, mathPct, st.science ? st.science.pct : 0, st.english9 ? st.english9.pct : 0];
   tq.getRange(r, 13, 1, 2).setValues([[g('english9'), Math.round(four.reduce((a, b) => a + b, 0) / 4) + '%']]);
   tq.getRange(r, 5).setValue(now);
-  tq.getRange(r, 7, 1, 6).setValues([[g('business'), mp.length ? mathPct + '%' : '', g('science'), accs.length ? Math.round(accs.reduce((a, b) => a + b, 0) / accs.length) + '%' : '', sum.xp || 0, weak.join(' | ')]]);
+  tq.getRange(r, 7, 1, 6).setValues([[bp.length ? busPct + '%' : '', mp.length ? mathPct + '%' : '', g('science'), accs.length ? Math.round(accs.reduce((a, b) => a + b, 0) / accs.length) + '%' : '', sum.xp || 0, weak.join(' | ')]]);
   refreshRow_(name);
 }
 function refreshRow_(name) {
