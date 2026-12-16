@@ -339,7 +339,7 @@ function subjStats() {
   const gq = BC.Q.filter(q => q.type !== 'struct'), sc = gq.length ? Math.round(gq.reduce((x, q) => x + ((S.h[q.id] && S.h[q.id].f) || 0), 0) / gq.length * 100) : 0;
   const U = window.UNITS && window.UNITS[BC.P.key]; let u = null, up = null;
   if (U) { const uq = U.branches.flatMap(b => b.q).concat(U.mock).map(id => QALL[id]).filter(q => q && q.type !== 'struct'); u = uq.length ? Math.round(uq.reduce((x, q) => x + ((S.h[q.id] && S.h[q.id].f) || 0), 0) / uq.length * 100) : 0; up = uq.length ? Math.round(uq.filter(q => S.h[q.id] && S.h[q.id].f !== null && S.h[q.id].f !== undefined).length / uq.length * 100) : 0; }
-  return {pct: pct(), missions: mdoneN(), of: MIS.length, boss: S.boss ? S.boss.score : null, acc: tt.first === null ? null : Math.round(tt.first * 100), sc, weak: weakList().slice(0, 3).map(s => s.id), upd: S.upd || Date.now(), u, up};
+  return {pct: pct(), missions: mdoneN(), of: MIS.length, boss: S.boss ? S.boss.score : null, acc: tt.first === null ? null : Math.round(tt.first * 100), sc, weak: weakList().slice(0, 3).map(s => s.id), upd: S.upd || Date.now(), u, up, ut: S.utest && S.utest.done ? Math.round(S.utest.sc / S.utest.of * 100) : null};
 }
 function boardRow() {
   R.stats[BC.P.key] = subjStats();
@@ -1472,7 +1472,7 @@ const NAV = [['home', 'Home', 'Trang chủ', 'home'], ['chal', 'Weekly challenge
 function favSubj() { let b = 'bus', m = -1; SUBJ.forEach(s => { const v = WEEKS.reduce((a, W) => a + (W.units[s.id] ? ((R.subj[PACKS[W.units[s.id]].store] || {}).xp || 0) : 0), 0); if (v > m) { m = v; b = s.id; } }); return b; }
 function shell(main, keep) {
   const el = document.getElementById('arena'), xp = allXP(), achN = PACK_KEYS.reduce((a, k) => a + Object.keys((R.subj[PACKS[k].store] || {}).ach || {}).length, 0);
-  const navOn = ['unit', 'br', 'mock'].includes(page) ? 'chal' : page;
+  const navOn = ['unit', 'br', 'mock', 'utest'].includes(page) ? 'chal' : page;
   el.innerHTML = `<div class="layout">
   <header class="hud"><div class="me"><div class="ava">${mascot(favSubj(), 58)}</div><div><b>${esc(R.name || bi('Guest', 'Khách'))}</b><div class="lv"><span class="crown">Lv. ${lvl()}</span><span class="xp"><i style="width:${Math.round(xp % 300 / 3)}%"></i><em>${xp % 300}/300 XP</em></span></div></div></div>
   <div class="chips"><span class="hchip" title="${bi('Days in a row', 'Số ngày liên tiếp')}">${ICON.flame}${streak(R.days)} ${bi('days', 'ngày')}</span><span class="hchip" title="XP">${ICON.star}${xp}</span><span class="hchip" title="${bi('Badges', 'Huy hiệu')}">${ICON.gem}${achN}</span>
@@ -1482,7 +1482,7 @@ function shell(main, keep) {
   if (!keep) scrollTo(0, 0);
   loadBoard().then(() => { const b = $a('#sidebd'); if (b) b.innerHTML = sideBoxHtml(); });
 }
-const ROUTES = {home: drawHome, chal: drawChal, board: drawBoard, prog: drawProg, rew: drawRew, guide: drawGuide, unit: drawUnit, br: drawBranch, mock: drawMock};
+const ROUTES = {home: drawHome, chal: drawChal, board: drawBoard, prog: drawProg, rew: drawRew, guide: drawGuide, unit: drawUnit, br: drawBranch, mock: drawMock, utest: drawUtest};
 function draw(keep) { if (!R.name && GAS) return drawLogin(); (ROUTES[page] || drawHome)(keep); }
 
 /* ---------- class board (shared by sidebar + leaderboard) ---------- */
@@ -1587,7 +1587,7 @@ function drawUnit() {
   ${obj}<h3 style="margin:14px 0 8px">${bi('1 · Theory branches', '1 · Các nhánh lý thuyết')}</h3><p class="note">${bi('Read each branch, then finish its quiz (every question must be answered).', 'Đọc từng nhánh rồi làm xong quiz (phải trả lời hết mọi câu).')}</p><div class="brlist">${cards}</div>
   <h3 style="margin:18px 0 8px">${bi('2 · Mock test (tổng ôn)', '2 · Mock test (tổng ôn)')}</h3>
   <div class="card mockc ${allDone || isTest() ? '' : 'locked'}" style="border-top:6px solid ${s.col}"><p>${bi(U.sid === 'eng' ? '15 questions on vocabulary and grammar.' : '15 questions: exam-style (Cambridge paper format) + Coursebook/Workbook.', U.sid === 'eng' ? '15 câu từ vựng và ngữ pháp.' : '15 câu: dạng đề thi (theo format đề Cambridge) + Coursebook/Workbook.')}</p>
-   ${allDone || isTest() ? `<div class="row"><button class="btn" data-am="p">${bi('Practice mode', 'Chế độ luyện tập')}</button><button class="btn navy" data-am="t">${bi('Test mode', 'Chế độ kiểm tra')}</button></div><p class="note">${bi('Practice: answers and explanations after each question. Test: timed, results at the end.', 'Luyện tập: có đáp án, giải thích sau mỗi câu. Kiểm tra: có giờ, xem kết quả cuối bài.')}${mk.last != null ? ' · ' + bi('Last test', 'Lần gần nhất') + ': ' + mk.last + '% · ' + bi('Best', 'Cao nhất') + ': ' + mk.best + '%' : ''}</p>` : `<p class="note">${ICON.lock} ${bi('Finish all the theory quizzes to unlock the mock test.', 'Hoàn thành mọi quiz lý thuyết để mở mock test.')}</p>`}</div>`);
+   ${allDone || isTest() ? `<div class="row"><button class="btn" data-am="p">${bi('Practice mode', 'Chế độ luyện tập')}</button><button class="btn navy" data-am="t">${bi('Test mode', 'Chế độ kiểm tra')}</button></div><p class="note">${bi('Practice: answers and explanations after each question. Test: timed, results at the end.', 'Luyện tập: có đáp án, giải thích sau mỗi câu. Kiểm tra: có giờ, xem kết quả cuối bài.')}${mk.last != null ? ' · ' + bi('Last test', 'Lần gần nhất') + ': ' + mk.last + '% · ' + bi('Best', 'Cao nhất') + ': ' + mk.best + '%' : ''}</p>` : `<p class="note">${ICON.lock} ${bi('Finish all the theory quizzes to unlock the mock test.', 'Hoàn thành mọi quiz lý thuyết để mở mock test.')}</p>`}</div>${utCard(pk)}`);
 }
 function termCards(subs) {
   const vs = BC.vocab.filter(v => subs.includes(v.sub)); if (!vs.length) return '';
@@ -1661,6 +1661,67 @@ function submitTest() {
   drawMock();
 }
 
+
+/* ---------- ESL unit tests (Teacher's Resource papers in the class Drive folder; answers are marked here) ---------- */
+const DRV = id => 'https://drive.google.com/file/d/' + id + '/view';
+const DRP = id => 'https://drive.google.com/file/d/' + id + '/preview';
+const UTEST = {
+  english9: {paper: '1WVJEF1ttDm7No-O9Dowzx1IBcMd3yFlc', audio: '1vWjtkPoC34YlsAb0Eoff4HrFP9swlZjO', total: 39,
+    parts: [{k: 'r', en: 'Reading exercise · questions 1–6', vi: 'Đọc · câu 1–6', type: 'abc', opts: 'ABC', key: 'BCAACB'},
+            {k: 'l', en: 'Listening exercise · questions 1–8 (play the audio twice)', vi: 'Nghe · câu 1–8 (nghe 2 lần)', type: 'abc', opts: 'ABC', key: 'CABBCCBC'}],
+    writing: {en: 'Writing exercise (15 marks): the article about what different generations can learn from each other – 120–160 words.', vi: 'Viết (15 điểm): bài báo về những điều các thế hệ có thể học hỏi lẫn nhau – 120–160 từ.'},
+    speaking: {en: 'Speaking exercise (10 marks): answer the 4 questions on the last page aloud – record yourself if you can. Your teacher marks it in class.', vi: 'Nói (10 điểm): trả lời to 4 câu hỏi ở trang cuối – ghi âm nếu được. Cô chấm trên lớp.'}},
+  english10: {paper: '1UoqgdMjkYaPRMlk5qdOe9Am_xbv_CtxJ', audio: '1Y5E6GqhSYBEx1qzlhR046-6sPu12SZWp', total: 38,
+    parts: [{k: 'r', en: 'Reading exercise · notes on note-taking with a laptop', vi: 'Đọc · ghi chú về việc ghi bài bằng laptop', type: 'notes',
+              heads: [{en: 'Advantages (4)', vi: 'Ưu điểm (4)', n: 4, pts: [['easy to read', 'notes are easy to read (better than bad handwriting)'], ['environment', 'no paper – better for the environment'], ['order', 'easy to move notes around / change the order'], ['online', 'notes can be saved online']]},
+                      {en: 'Disadvantages (3)', vi: 'Nhược điểm (3)', n: 3, pts: [['remember', 'people remember less information'], ['distract', 'easy to get distracted (internet, social media)'], ['battery', 'the battery might run out'], ['broken', 'an expensive laptop might get broken (or stolen) in lessons']]}]},
+            {k: 'l', en: 'Listening exercise · speakers 1–6 (letters A–H, two are extra)', vi: 'Nghe · người nói 1–6 (chữ A–H, thừa 2 chữ)', type: 'abc', opts: 'ABCDEFGH', key: 'DBGAHC'}],
+    writing: {en: 'Writing exercise (15 marks): an email to a friend about a university open day – 120–160 words.', vi: 'Viết (15 điểm): email cho bạn về ngày hội tư vấn của trường đại học – 120–160 từ.'},
+    speaking: {en: 'Speaking exercise (10 marks): answer the 3 questions on the last page aloud – record yourself if you can. Your teacher marks it in class.', vi: 'Nói (10 điểm): trả lời to 3 câu hỏi ở trang cuối – ghi âm nếu được. Cô chấm trên lớp.'}}
+};
+function utCard(pk) {
+  const T = UTEST[pk]; if (!T) return '';
+  const r = S.utest || {};
+  return `<h3 style="margin:18px 0 8px">${bi('3 · Unit test (Cambridge Teacher’s Resource)', '3 · Unit test (đề Cambridge Teacher’s Resource)')}</h3><div class="card" style="border-top:6px solid #e0484f"><p>${bi('Reading + listening are marked here; writing and speaking are sent to your teacher.', 'Đọc + nghe được chấm ngay; viết và nói gửi cho cô chấm.')}</p><div class="row"><button class="btn" data-aut="1">${r.done ? bi('See my result', 'Xem kết quả') : bi('Start the unit test', 'Làm unit test')}</button>${r.done ? `<span class="note">${bi('Reading + listening', 'Đọc + nghe')}: <b>${r.sc}/${r.of}</b></span>` : ''}</div></div>`;
+}
+function drawUtest(keep) {
+  const pk = curPk, T = UTEST[pk]; if (!T) { page = 'unit'; return drawUnit(); }
+  useUnit(pk); const r = (S.utest ||= {}), a = r.a || {}, done = !!r.done;
+  const wc = s => (String(s || '').trim().match(/\S+/g) || []).length;
+  const parts = T.parts.map(P => {
+    let body = '';
+    if (P.type === 'abc') body = [...P.key].map((k, i) => { const v = a[P.k + i], ok = v === k;
+      return `<div class="utq"><b>${i + 1}</b>${[...P.opts].map(o => `<label class="uto ${done && o === k ? 'right' : ''} ${done && v === o && !ok ? 'wrong' : ''}"><input type="radio" name="ut-${P.k}${i}" value="${o}" ${v === o ? 'checked' : ''} ${done ? 'disabled' : ''}>${o}</label>`).join('')}${done ? (ok ? ' ✅' : ' ❌') : ''}</div>`; }).join('');
+    else body = P.heads.map((H, h) => `<div class="uth"><b>${bi(H.en, H.vi)}</b>${Array.from({length: H.n}, (_, i) => { const id = P.k + h + '_' + i, v = a[id] || '';
+      return `<div class="utn"><input class="tin" name="ut-${id}" value="${esc(v)}" ${done ? 'disabled' : ''} placeholder="${bi('short note', 'ghi chú ngắn')}">${done ? `<label class="selfm"><input type="checkbox" data-utself="${id}" ${(r.self || {})[id] ? 'checked' : ''}> ${bi('correct', 'đúng')}</label>` : ''}</div>`; }).join('')}
+      ${done ? `<div class="fb ok"><b>${bi('Mark scheme – accept any of these', 'Đáp án – chấp nhận các ý sau')}:</b><ul>${H.pts.map(p => `<li>${esc(p[1])}</li>`).join('')}</ul><p class="note">${bi('Tick “correct” for each note that matches a point (each point once).', 'Đánh dấu “đúng” cho mỗi ghi chú khớp một ý (mỗi ý một lần).')}</p></div>` : ''}</div>`).join('');
+    return `<div class="card utp"><h4>${bi(P.en, P.vi)}</h4>${body}</div>`; }).join('');
+  const sc = done ? `<div class="card result"><h3>${bi('Reading + listening', 'Đọc + nghe')}: ${r.sc}/${r.of}</h3><p class="note">${bi('Writing and speaking are marked by your teacher. Whole test', 'Viết và nói do cô chấm. Cả bài')}: /${T.total}</p></div>` : '';
+  shell(`${unitHead(pk, 'Unit test')}${sc}
+   <div class="card"><div class="row"><a class="btn navy" href="${DRV(T.paper)}" target="_blank" rel="noopener">📄 ${bi('Open the test paper', 'Mở đề')}</a><a class="btn ghost" href="${DRV(T.audio)}" target="_blank" rel="noopener">🎧 ${bi('Open the audio', 'Mở file nghe')}</a></div>
+   <iframe class="utaudio" src="${DRP(T.audio)}" title="Listening audio" allow="autoplay"></iframe><p class="note">${bi('Read the paper in the new tab and choose your answers here.', 'Đọc đề ở tab mới và chọn đáp án ở đây.')}</p></div>
+   <form id="utform">${parts}
+   <div class="card utp"><h4>${bi('Writing', 'Viết')}</h4><p>${bi(T.writing.en, T.writing.vi)}</p><textarea name="ut-w" rows="9" ${done ? 'disabled' : ''} placeholder="${bi('Write here…', 'Viết ở đây…')}">${esc(a.w || '')}</textarea><p class="note" id="utwc">${wc(a.w)} ${bi('words', 'từ')}</p></div>
+   <div class="card utp"><h4>${bi('Speaking', 'Nói')}</h4><p>${bi(T.speaking.en, T.speaking.vi)}</p></div>
+   ${done ? '' : `<button class="btn" type="submit">${bi('Submit the unit test', 'Nộp unit test')}</button>`}</form>
+   <div class="row brnav"><button class="btn ghost" data-au="${pk}">${bi('Unit menu', 'Về unit')}</button>${done ? `<button class="btn ghost" data-aut="redo">${bi('Do it again', 'Làm lại')}</button>` : ''}</div>`, keep);
+  const ta = $a('textarea[name="ut-w"]'); if (ta) ta.oninput = () => { const e = $a('#utwc'); if (e) e.textContent = wc(ta.value) + ' ' + bi('words', 'từ'); (S.utest.a ||= {}).w = ta.value; clearTimeout(drawUtest.t); drawUtest.t = setTimeout(save, 800); };
+}
+function utScore(T, r) {
+  let sc = 0, of = 0;
+  T.parts.forEach(P => { if (P.type === 'abc') { of += P.key.length; [...P.key].forEach((k, i) => { if ((r.a || {})[P.k + i] === k) sc++; }); }
+    else P.heads.forEach((H, h) => { of += H.n; for (let i = 0; i < H.n; i++) if ((r.self || {})[P.k + h + '_' + i]) sc++; }); });
+  return {sc, of};
+}
+function submitUtest() {
+  const T = UTEST[curPk], f = $a('#utform'); if (!T || !f) return;
+  const a = {}; new FormData(f).forEach((v, k) => { a[k.replace(/^ut-/, '')] = String(v).trim(); });
+  const r = S.utest = {a, done: Date.now(), self: {}};
+  Object.assign(r, utScore(T, r)); save(); toast(bi('Unit test submitted', 'Đã nộp unit test')); scrollTo(0, 0); drawUtest();
+}
+document.addEventListener('submit', e => { if (e.target.id === 'utform') { e.preventDefault(); submitUtest(); } }, true);
+document.addEventListener('change', e => { const id = e.target.dataset && e.target.dataset.utself; if (!id || !S.utest) return; (S.utest.self ||= {})[id] = e.target.checked; Object.assign(S.utest, utScore(UTEST[curPk], S.utest)); save(); const h = $a('.result h3'); if (h) h.textContent = bi('Reading + listening', 'Đọc + nghe') + ': ' + S.utest.sc + '/' + S.utest.of; });
+
 /* ---------- leaderboard + CAT ---------- */
 async function drawBoard() {
   shell(`<h2>${bi('Leaderboard', 'Bảng xếp hạng')}</h2><p class="note">${bi('Loading…', 'Đang tải…')}</p>`);
@@ -1721,7 +1782,7 @@ function afterAnswer() {
   if (page === 'br') { const b = UNITS[curPk].branches[curB], t = brStat(b), q = $a('#qbar'); if (q) q.innerHTML = qbarHtml(t); if (t.done && !(TMP.brDone || {})[curPk + curB]) { (TMP.brDone ||= {})[curPk + curB] = 1; toast(bi('Branch ' + b.no + ' complete!', 'Hoàn thành nhánh ' + b.no + '!')); R.stats[curPk] = subjStats(); save(); } }
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-arena],[data-an],[data-as],[data-aw],[data-aw2],[data-au],[data-ab],[data-am],[data-amt],[data-al],[data-aout]'); if (!b) return;
+  const b = e.target.closest('[data-arena],[data-an],[data-as],[data-aw],[data-aw2],[data-au],[data-ab],[data-am],[data-amt],[data-al],[data-aout],[data-aut]'); if (!b) return;
   if (b.dataset.arena !== undefined) { e.preventDefault(); e.stopPropagation(); on('home'); return; }
   if (!b.closest('#arena')) return;
   e.preventDefault();
@@ -1734,6 +1795,7 @@ document.addEventListener('click', e => {
   else if (b.dataset.am) { const U = UNITS[curPk]; if (!(unitBrDone(curPk) || isTest())) { toast(bi('Finish all the theory quizzes first.', 'Hãy làm xong các quiz lý thuyết trước.')); return; } mockMode = b.dataset.am; page = 'mock'; draw(); }
   else if (b.dataset.amt === 'start') { S.mock = Object.assign(S.mock || {}, {run: {end: Date.now() + 25 * 60000}, rev: null}); save(); drawMock(); }
   else if (b.dataset.al) { R.lang = b.dataset.al; save(); draw(true); }
+  else if (b.dataset.aut) { if (b.dataset.aut === 'redo') S.utest = {a: (S.utest || {}).a}; page = 'utest'; save(); draw(); }
   else if (b.dataset.aout !== undefined) { gasPush(); R.name = ''; drawLogin(); }
 }, true);
 document.addEventListener('submit', e => { if (e.target.id === 'tform') { e.preventDefault(); const f = e.target, U = UNITS[curPk]; const blank = U.mock.filter(id => QBY[id] && !f.querySelector(`[name="tq-${id}"]:checked`) && !(f.querySelector(`input.tin[name="tq-${id}"]`) || {}).value).length; if (blank && !confirmBlank(blank)) return; submitTest(); } }, true);
