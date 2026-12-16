@@ -12,9 +12,13 @@ const MIN_PER_WEEK = 10;          // số câu tối thiểu mỗi tuần để 
 const CHUNK = 45000;              // một ô Google Sheet chứa tối đa 50 000 ký tự
 /* Coursework (điểm thường xuyên) – Weeks 2–3 of Term 3: average % correct (first try, out of all questions)
    of the Week 2 and Week 3 chapters + up to 1 point (10%) for logging in every day from 21/12 to 03/01. */
-const CW_FROM = '2026-12-21', CW_TO = '2027-01-03', CW_DAYS = 14;
-const CW = [['Business', ['business', 'business7']], ['Toán', ['math', 'math9']], ['Science', ['science', 'science2']], ['English', ['english9']]];
-const SUBJ = {business: 'Business Ch6', business7: 'Business Ch7', math: 'Toán Ch8', math9: 'Toán Ch9', science: 'Science C1', science2: 'Science C2', english9: 'English'};
+/* Coursework (CAT): every 2 weeks = 1 column per subject. CAT 1 = Week 2; CAT 2 = Weeks 3 + 4 (Week 4 units added later).
+   Mark /10 = average "% correct first try" (u) of the units + up to 1 point for logging in every day in that period. */
+const CATS = [
+  {n: 1, from: '2026-12-16', to: '2026-12-27', subj: [['Business', ['business']], ['Toán', ['math']], ['Science', ['science']], ['English', ['english9']]]},
+  {n: 2, from: '2026-12-28', to: '2027-01-10', subj: [['Business', ['business7']], ['Toán', ['math9']], ['Science', ['science2']], ['English', ['english10']]]}
+];
+const SUBJ = {business: 'Business Ch6', business7: 'Business Ch7', math: 'Toán Ch8', math9: 'Toán Ch9', science: 'Science C1', science2: 'Science C2', english9: 'English U9', english10: 'English U10'};
 
 function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
 function sh_(name) { return ss_().getSheetByName(name); }
@@ -125,7 +129,7 @@ function getBoard() {
       if (r[1]) last = new Date(r[1]).toISOString();
       try {
         const R = JSON.parse(r.slice(2).join(''));
-        Object.keys(R.stats || {}).forEach(k => { const s = R.stats[k] || {}; stats[k] = {pct: s.pct || 0, acc: s.acc == null ? null : s.acc, sc: s.sc || 0, weak: s.weak || []}; });
+        Object.keys(R.stats || {}).forEach(k => { const s = R.stats[k] || {}; stats[k] = {pct: s.pct || 0, acc: s.acc == null ? null : s.acc, sc: s.sc || 0, weak: s.weak || [], u: s.u || 0, up: s.up || 0}; });
         days = (R.days || []).slice(-40);
         subjMd = {}; Object.keys(R.subj || {}).forEach(k => subjMd[k] = {md: (R.subj[k] || {}).md || {}});
         xp = Object.keys(R.subj || {}).reduce((a, k) => a + ((R.subj[k] || {}).xp || 0), 0);
@@ -175,7 +179,8 @@ function saveProgress(name, json, sumJson) {
 }
 function updateOverviewRow_(name, sum, now) {
   const tq = sh_('TongQuan'), r = rowOf_(tq, name, true);
-  const st = sum.stats || {}, g = k => st[k] ? st[k].pct + '%' : '';
+  const st0 = sum.stats || {}, st = {}; Object.keys(st0).forEach(k => { if (st0[k]) st[k] = Object.assign({}, st0[k], {pct: st0[k].up != null ? st0[k].up : st0[k].pct}); });
+  const g = k => st[k] ? st[k].pct + '%' : '';
   const bp = ['business', 'business7'].filter(k => st[k]).map(k => st[k].pct), busPct = bp.length ? Math.round(bp.reduce((a, b) => a + b, 0) / 2) : 0;
   const mp = ['math', 'math9'].filter(k => st[k]).map(k => st[k].pct), mathPct = mp.length ? Math.round(mp.reduce((a, b) => a + b, 0) / 2) : 0;
   const accs = Object.keys(st).filter(k => st[k] && st[k].acc != null).map(k => st[k].acc);
@@ -183,7 +188,8 @@ function updateOverviewRow_(name, sum, now) {
   if (tq.getRange(1, 13).getValue() !== 'English %') tq.getRange(1, 13, 1, 2).setValues([['English %', 'TB 4 môn % (hạn 04/01/2027)']]).setFontWeight('bold').setBackground('#243B53').setFontColor('#ffffff');
   const sp = ['science', 'science2'].filter(k => st[k]).map(k => st[k].pct), sciPct = sp.length ? Math.round(sp.reduce((a, b) => a + b, 0) / 2) : 0;
   const four = [busPct, mathPct, sciPct, st.english9 ? st.english9.pct : 0];
-  tq.getRange(r, 13, 1, 2).setValues([[g('english9'), Math.round(four.reduce((a, b) => a + b, 0) / 4) + '%']]);
+  const ep = ['english9', 'english10'].filter(k => st[k]).map(k => st[k].pct), engPct = ep.length ? Math.round(ep.reduce((a, b) => a + b, 0) / 2) : 0; four[3] = engPct;
+  tq.getRange(r, 13, 1, 2).setValues([[ep.length ? engPct + '%' : '', Math.round(four.reduce((a, b) => a + b, 0) / 4) + '%']]);
   tq.getRange(r, 5).setValue(now);
   tq.getRange(r, 7, 1, 6).setValues([[bp.length ? busPct + '%' : '', mp.length ? mathPct + '%' : '', sp.length ? sciPct + '%' : '', accs.length ? Math.round(accs.reduce((a, b) => a + b, 0) / accs.length) + '%' : '', sum.xp || 0, weak.join(' | ')]]);
   refreshRow_(name);
@@ -207,25 +213,30 @@ function refreshOverview() {
 /* ---------- coursework tab (DiemTX) ---------- */
 function cwHeaders_() {
   const h = ['Học sinh'];
-  CW.forEach(c => c[1].forEach((k, i) => h.push(c[0] + (c[1].length > 1 ? (i ? ' – Tuần 3' : ' – Tuần 2') : ' – Tuần 2–3') + ' (% đúng)')));
-  h.push('Số ngày vào học (21/12–03/01)', 'Điểm cộng (tối đa 1)');
-  CW.forEach(c => h.push('Điểm TX ' + c[0] + ' (/10)'));
+  CATS.forEach(C => {
+    C.subj.forEach(c => h.push('CAT ' + C.n + ' · ' + c[0] + ' (% đúng)'));
+    h.push('CAT ' + C.n + ' · ngày vào học (' + C.from.slice(8) + '/' + C.from.slice(5, 7) + '–' + C.to.slice(8) + '/' + C.to.slice(5, 7) + ')', 'CAT ' + C.n + ' · điểm cộng (tối đa 1)');
+    C.subj.forEach(c => h.push('CAT ' + C.n + ' · ' + c[0] + ' /10'));
+  });
   return h;
 }
 function updateCw_(name, R) {
   const H = cwHeaders_();
   let s = sh_('DiemTX'); if (!s) s = tab_('DiemTX', H);
+  if (s.getLastRow() > 1 && s.getRange(1, 2).getValue() !== H[1]) s.getRange(2, 1, s.getLastRow() - 1, Math.max(s.getLastColumn(), H.length)).clearContent();
+  if (s.getLastColumn() > H.length) s.getRange(1, H.length + 1, Math.max(s.getLastRow(), 1), s.getLastColumn() - H.length).clearContent();
   s.getRange(1, 1, 1, H.length).setValues([H]).setFontWeight('bold').setBackground('#b3261e').setFontColor('#ffffff').setWrap(true);
-  const st = R.stats || {}, sc = k => (st[k] && st[k].sc) || 0;
-  const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
-  const day0 = new Date(CW_FROM + 'T00:00:00Z').getTime(), dnow = new Date(today + 'T00:00:00Z').getTime();
-  const elapsed = Math.max(0, Math.min(CW_DAYS, Math.round((dnow - day0) / 86400000) + 1));
-  const n = (R.days || []).filter(x => x >= CW_FROM && x <= CW_TO).length;
-  const bonus = elapsed ? Math.min(1, n / elapsed) : 0;
+  const st = R.stats || {}, u = k => (st[k] && st[k].u) || 0;
+  const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'), dnow = new Date(today + 'T00:00:00Z').getTime();
   const row = [name];
-  CW.forEach(c => c[1].forEach(k => row.push(sc(k))));
-  row.push(elapsed ? n + '/' + elapsed : 0, Math.round(bonus * 10) / 10);
-  CW.forEach(c => { const avg = c[1].reduce((a, k) => a + sc(k), 0) / c[1].length; row.push(elapsed ? Math.round(Math.min(10, avg / 10 + bonus) * 10) / 10 : ''); });
+  CATS.forEach(C => {
+    const d0 = new Date(C.from + 'T00:00:00Z').getTime(), len = Math.round((new Date(C.to + 'T00:00:00Z').getTime() - d0) / 86400000) + 1;
+    const elapsed = Math.max(0, Math.min(len, Math.round((dnow - d0) / 86400000) + 1));
+    const n = (R.days || []).filter(x => x >= C.from && x <= C.to).length, bonus = elapsed ? Math.min(1, n / elapsed) : 0;
+    C.subj.forEach(c => row.push(elapsed ? Math.round(c[1].reduce((a, k) => a + u(k), 0) / c[1].length) : ''));
+    row.push(elapsed ? n + '/' + elapsed : '', elapsed ? Math.round(bonus * 10) / 10 : '');
+    C.subj.forEach(c => { const avg = c[1].reduce((a, k) => a + u(k), 0) / c[1].length; row.push(elapsed ? Math.round(Math.min(10, avg / 10 + bonus) * 10) / 10 : ''); });
+  });
   const r = rowOf_(s, name, true);
   s.getRange(r, 1, 1, row.length).setValues([row]);
 }

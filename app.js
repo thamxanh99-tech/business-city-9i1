@@ -337,7 +337,9 @@ function weakList() { const ss = subStats(); return BC.subs.filter(s => ss[s.id]
 function subjStats() {
   const tt = totals();
   const gq = BC.Q.filter(q => q.type !== 'struct'), sc = gq.length ? Math.round(gq.reduce((x, q) => x + ((S.h[q.id] && S.h[q.id].f) || 0), 0) / gq.length * 100) : 0;
-  return {pct: pct(), missions: mdoneN(), of: MIS.length, boss: S.boss ? S.boss.score : null, acc: tt.first === null ? null : Math.round(tt.first * 100), sc, weak: weakList().slice(0, 3).map(s => s.id), upd: S.upd || Date.now()};
+  const U = window.UNITS && window.UNITS[BC.P.key]; let u = null, up = null;
+  if (U) { const uq = U.branches.flatMap(b => b.q).concat(U.mock).map(id => QALL[id]).filter(q => q && q.type !== 'struct'); u = uq.length ? Math.round(uq.reduce((x, q) => x + ((S.h[q.id] && S.h[q.id].f) || 0), 0) / uq.length * 100) : 0; up = uq.length ? Math.round(uq.filter(q => S.h[q.id] && S.h[q.id].f !== null && S.h[q.id].f !== undefined).length / uq.length * 100) : 0; }
+  return {pct: pct(), missions: mdoneN(), of: MIS.length, boss: S.boss ? S.boss.score : null, acc: tt.first === null ? null : Math.round(tt.first * 100), sc, weak: weakList().slice(0, 3).map(s => s.id), upd: S.upd || Date.now(), u, up};
 }
 function boardRow() {
   R.stats[BC.P.key] = subjStats();
@@ -847,13 +849,10 @@ function actBox(id) {
 function methodsHtml() {
   return `<div class="methods">${BC.methods.map(m => { const v = VOC[m.id]; return `<div class="method"><h4>${L() === 'vi' ? v.vi + ' (' + v.t + ')' : v.t} <span class="chip">${tx(m.who)}</span></h4><div class="pc"><div><b style="color:var(--ok)">+</b> ${biO(m.adv)}</div><div><b style="color:var(--bad)">−</b> ${biO(m.dis)}</div>${m.calc ? `<div><b>${L() === 'vi' ? 'Ví dụ' : 'Example'}:</b> ${tx(m.calc)}</div>` : ''}</div></div>`; }).join('')}</div>`;
 }
-function page1() {
-    let h = `<section class="page" id="p1"><h2><span class="pnum">1</span>${t('p1')}</h2>
-   <div class="obj"><b>${t('obj')}</b><ul>${biL(BC.c6.objectives.en, BC.c6.objectives.vi)}</ul><small class="muted">${esc(BC.c6.objSrc || 'Coursebook p. 71')}</small></div>
-   ${mstatHtml(mk('academy').n)}`;
-  for (const s of BC.subs) {
-    h += `<section class="sub" id="sub-${s.id}"><h3>${sn(s.id)} ${esc(tx(s))} <span class="chip ${s.srcCls || 'cb'}">${esc(s.src || 'Coursebook')} pp. ${s.p}</span><span class="tr" lang="${oth()}">${esc(L() === 'vi' ? s.en : s.vi)}</span></h3>`;
-    for (const b of s.blocks) {
+function blocksHtml(blocks, noAct) {
+  let h = '';
+  for (const b of blocks) {
+    if (noAct && b.k === 'act') continue;
       if (b.k === 'p') h += `<p>${bi(b.en, b.vi)}</p>`;
       else if (b.k === 'h') h += `<h4>${tx(b)}</h4>`;
       else if (b.k === 'list') h += `<ul>${biL(b.en, b.vi)}</ul>`;
@@ -866,6 +865,15 @@ function page1() {
       else if (b.k === 'we') h += `<div class="we"><div class="weh">${esc(tx(b.t))}</div><div class="web"><p>${bi(b.q.en, b.q.vi)}</p>${b.tbl ? b.tbl : ''}<b class="wa">${L() === 'vi' ? 'Lời giải' : 'Answer'}</b><ul class="tl">${b.a.map(x => `<li>${bi(x.en, x.vi)}</li>`).join('')}</ul></div></div>`;
       else if (b.k === 'fx') h += `<div class="fx">${bi(b.en, b.vi)}</div>`;
     }
+  return h;
+}
+function page1() {
+    let h = `<section class="page" id="p1"><h2><span class="pnum">1</span>${t('p1')}</h2>
+   <div class="obj"><b>${t('obj')}</b><ul>${biL(BC.c6.objectives.en, BC.c6.objectives.vi)}</ul><small class="muted">${esc(BC.c6.objSrc || 'Coursebook p. 71')}</small></div>
+   ${mstatHtml(mk('academy').n)}`;
+  for (const s of BC.subs) {
+    h += `<section class="sub" id="sub-${s.id}"><h3>${sn(s.id)} ${esc(tx(s))} <span class="chip ${s.srcCls || 'cb'}">${esc(s.src || 'Coursebook')} pp. ${s.p}</span><span class="tr" lang="${oth()}">${esc(L() === 'vi' ? s.en : s.vi)}</span></h3>`;
+    h += blocksHtml(s.blocks);
     const qc = QBY['qc-' + s.id];
     h += `<div class="readbtn"><button class="btn ${S.read[s.id] ? 'ghost' : ''} sm" data-act="read" data-s="${s.id}">${S.read[s.id] ? '✓ ' + t('readDone') : t('markRead')}</button></div>
       <h4>${t('quick')}</h4>${qCard(qc)}</section>`;
@@ -1381,61 +1389,68 @@ const badgeSvg = c => `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M30 
 /* ---------- plan ---------- */
 const CLASS = '9I1';
 const SUBJ = [
-  {id: 'math', name: 'Maths', vi: 'Toán', code: '0580', col: '#2f6fde', group: 'math'},
-  {id: 'sci', name: 'Science', vi: 'Khoa học', code: '0654', col: '#8a4fd8', group: 'science'},
-  {id: 'eng', name: 'ESL', vi: 'Tiếng Anh', code: '0510', col: '#e0484f', group: 'english'},
-  {id: 'bus', name: 'Business', vi: 'Kinh doanh', code: '0450', col: '#2fa45a', group: 'business'}
+  {id: 'math', name: 'Maths', vi: 'Toán', code: '0580', col: '#2f6fde'},
+  {id: 'sci', name: 'Science', vi: 'Khoa học', code: '0654', col: '#8a4fd8'},
+  {id: 'eng', name: 'ESL', vi: 'Tiếng Anh', code: '0510', col: '#e0484f'},
+  {id: 'bus', name: 'Business', vi: 'Kinh doanh', code: '0450', col: '#2fa45a'}
 ];
-/* task: {pk, mis: mission numbers counted for this week (null = whole chapter)} */
+/* one unit (pack) per subject per week; a week opens on its date (Week 1 = trial, not shown) */
 const WEEKS = [
-  {w: 2, start: '2026-12-21', term: 'Week 2 · Term 3', cw: true, tasks: {math: [{pk: 'math'}], sci: [{pk: 'science'}], eng: [{pk: 'english9', mis: [1, 2, 3]}], bus: [{pk: 'business'}]}},
-  {w: 3, start: '2026-12-28', term: 'Week 3 · Term 3', cw: true, tasks: {math: [{pk: 'math9'}], sci: [{pk: 'science2'}], eng: [{pk: 'english9', mis: [4, 5]}], bus: [{pk: 'business7'}]}},
-  {w: 4, start: '2027-01-04', term: 'Week 4 · Term 3 · Midterm 3', mid: true, tasks: {math: [{pk: 'math', mis: [5]}, {pk: 'math9', mis: [5]}], sci: [{pk: 'science', mis: [5]}, {pk: 'science2', mis: [5]}], eng: [{pk: 'english9', mis: [5]}], bus: [{pk: 'business', mis: [5]}, {pk: 'business7', mis: [5]}]}}
+  {w: 2, open: '2026-12-16', start: '2026-12-21', term: 'Week 2 · Term 3', units: {math: 'math', sci: 'science', eng: 'english9', bus: 'business'}},
+  {w: 3, open: '2026-12-28', start: '2026-12-28', term: 'Week 3 · Term 3', units: {math: 'math9', sci: 'science2', eng: 'english10', bus: 'business7'}},
+  {w: 4, open: '2027-01-04', start: '2027-01-04', term: 'Week 4 · Term 3 · Midterm 3', mid: true, units: {}}
 ];
-const CW_FROM = '2026-12-21', CW_TO = '2027-01-03', CW_DAYS = 14;
-const CW_PACKS = {math: ['math', 'math9'], sci: ['science', 'science2'], eng: ['english9'], bus: ['business', 'business7']};
+/* coursework (CAT) columns: every 2 weeks = 1 column per subject; Week 2 alone = CAT 1 */
+const CATS = [
+  {n: 1, weeks: [2], from: '2026-12-16', to: '2026-12-27'},
+  {n: 2, weeks: [3, 4], from: '2026-12-28', to: '2027-01-10'}
+];
 const DAY = 86400000;
 const today = () => new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Ho_Chi_Minh'}).format(new Date());
 const dnum = s => Math.round(new Date(s + 'T00:00:00Z').getTime() / DAY);
-const ddmm = s => s.slice(8, 10) + '-' + s.slice(5, 7);
+const dstr = n => new Date(n * DAY).toISOString().slice(0, 10);
+const ddmm = s => s.slice(8, 10) + '/' + s.slice(5, 7);
 const dmy = s => s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4);
 const vi = () => L() === 'vi';
 const bi = (en, v) => vi() ? v : en;
 const $a = s => document.querySelector('#arena ' + s);
-const curWeekIdx = () => { const t = today(); let k = 0; WEEKS.forEach((W, i) => { if (t >= W.start) k = i; }); return k; };
-let selW = curWeekIdx(), page = 'home', boardCache = null;
+const isTest = () => /\(test\)/i.test(R.name || '');
+const wOpen = W => isTest() || today() >= W.open;
+const openWeeks = () => WEEKS.filter(wOpen);
+const curWeekIdx = () => { let k = 0; WEEKS.forEach((W, i) => { if (today() >= W.open) k = i; }); return k; };
+const weekOfPk = pk => WEEKS.find(W => Object.values(W.units).includes(pk));
+let selW = curWeekIdx(), page = 'home', curPk = null, curB = 0, mockMode = 'p', boardCache = null, boardAt = 0, timerT = null;
 
 /* ---------- data helpers ---------- */
-const store = pk => R.subj[PACKS[pk].store] || {};
+const unitQs = pk => { const U = UNITS[pk]; return U ? U.branches.flatMap(b => b.q).concat(U.mock) : []; };
 const statOf = (st, pk) => (st || {})[pk] || {};
-function taskPct(t, st, subjS) {
-  const P = PACKS[t.pk]; if (!P) return 0;
-  if (!t.mis) return statOf(st, t.pk).pct || 0;
-  const md = ((subjS || R.subj)[P.store] || {}).md || {};
-  return Math.round(t.mis.filter(n => md[n]).length / t.mis.length * 100);
-}
-const weekSubjPct = (W, sid) => { const ts = W.tasks[sid] || []; return ts.length ? Math.round(ts.reduce((a, t) => a + taskPct(t, R.stats), 0) / ts.length) : 0; };
-const weekPct = W => Math.round(SUBJ.reduce((a, s) => a + weekSubjPct(W, s.id), 0) / SUBJ.length);
+const uPct = (st, pk) => statOf(st, pk).up || 0;     /* % of unit questions answered */
+const uSc = (st, pk) => statOf(st, pk).u || 0;       /* % correct first try, out of all unit questions */
+const weekSubjPct = (W, sid, st) => W.units[sid] ? uPct(st || R.stats, W.units[sid]) : 0;
+const weekPct = (W, st) => { const s = SUBJ.filter(x => W.units[x.id]); return s.length ? Math.round(s.reduce((a, x) => a + weekSubjPct(W, x.id, st), 0) / s.length) : 0; };
 const allXP = () => PACK_KEYS.reduce((a, k) => a + ((R.subj[PACKS[k].store] || {}).xp || 0), 0);
 const lvl = () => Math.floor(allXP() / 300) + 1;
-function streak(days) { const set = new Set(days || []); let n = 0, d = dnum(today()); if (!set.has(today())) d--; while (set.has(new Date(d * DAY).toISOString().slice(0, 10))) { n++; d--; } return n; }
-function cwBonus(days) {
-  const elapsed = Math.max(0, Math.min(CW_DAYS, dnum(today()) - dnum(CW_FROM) + 1)); if (!elapsed) return {bonus: 0, n: 0, elapsed};
-  const n = (days || []).filter(d => d >= CW_FROM && d <= CW_TO).length;
-  return {bonus: Math.min(1, n / elapsed), n, elapsed};
+function streak(days) { const set = new Set(days || []); let n = 0, d = dnum(today()); if (!set.has(today())) d--; while (set.has(dstr(d))) { n++; d--; } return n; }
+function catBonus(C, days) {
+  const len = dnum(C.to) - dnum(C.from) + 1, elapsed = Math.max(0, Math.min(len, dnum(today()) - dnum(C.from) + 1));
+  if (!elapsed) return {bonus: 0, n: 0, elapsed, len};
+  const n = (days || []).filter(d => d >= C.from && d <= C.to).length;
+  return {bonus: Math.min(1, n / elapsed), n, elapsed, len};
 }
-function cwMark(stats, days, sid) {
-  const ps = CW_PACKS[sid], scs = ps.map(pk => (stats[pk] || {}).sc || 0);
-  const avg = scs.reduce((a, b) => a + b, 0) / ps.length, b = cwBonus(days);
-  return {avg, bonus: b.bonus, mark: Math.min(10, avg / 10 + b.bonus), started: dnum(today()) >= dnum(CW_FROM)};
+function catMark(C, st, days, sid) {
+  const ws = WEEKS.filter(W => C.weeks.includes(W.w) && W.units[sid] && today() >= W.open);
+  const started = today() >= C.from;
+  if (!started || !ws.length) return {mark: null, avg: 0, bonus: 0, started, n: 0};
+  const avg = ws.reduce((a, W) => a + uSc(st, W.units[sid]), 0) / ws.length, b = catBonus(C, days);
+  return {avg, bonus: b.bonus, mark: Math.min(10, avg / 10 + b.bonus), started, n: ws.length, part: ws.length < WEEKS.filter(W => C.weeks.includes(W.w)).length};
 }
 const band = v => v == null ? 'na' : v >= 8 ? 'a' : v >= 6.5 ? 'b' : v >= 5 ? 'c' : 'd';
 const markPill = v => `<span class="mark ${band(v)}">${v == null ? '—' : v.toFixed(1)}</span>`;
 function refreshStats() {
   const cur = BC.P && BC.P.key, grp = Object.assign({}, R.grp || {}); let ch = false;
-  PACK_KEYS.forEach(k => { if (R.subj[PACKS[k].store]) { activate(k); const st = subjStats(); if (JSON.stringify(st.sc) !== JSON.stringify((R.stats[k] || {}).sc)) ch = true; R.stats[k] = st; } });
+  PACK_KEYS.forEach(k => { if (R.subj[PACKS[k].store]) { activate(k); const st = subjStats(); const o = R.stats[k] || {}; if (st.u !== o.u || st.up !== o.up || st.sc !== o.sc) ch = true; R.stats[k] = st; } });
   if (cur) activate(cur);
-  R.grp = Object.assign(grp, cur && PACKS[cur].group ? {[PACKS[cur].group]: cur} : {});
+  R.grp = grp;
   return ch;
 }
 function markDay() {
@@ -1443,22 +1458,55 @@ function markDay() {
   const ch = refreshStats();
   if (!R.days.includes(t)) { R.days.push(t); R.days = R.days.slice(-120); save(); } else if (ch) save();
 }
+/* open a unit: all of its questions become available to the question engine */
+function useUnit(pk) {
+  if (!BC.P || BC.P.key !== pk) activate(pk);
+  QBY = Object.assign({}, QALL);
+}
+const qDone = id => { const H = S.h[id]; return !!(H && H.f !== null && H.f !== undefined) || !!(QALL[id] && QALL[id].type === 'struct' && (S.ans[id] || {}).done); };
+function brStat(b) { const ids = b.q.filter(id => QALL[id]); const n = ids.filter(qDone).length, f = ids.reduce((a, id) => a + ((S.h[id] && S.h[id].f) || 0), 0); return {n, of: ids.length, sc: ids.length ? Math.round(f / ids.length * 100) : 0, done: n === ids.length}; }
+const unitBrDone = pk => UNITS[pk].branches.every(b => brStat(b).done);
 
 /* ---------- shell ---------- */
-const NAV = [['home', 'Home', 'Trang chủ', 'home'], ['chal', 'Weekly challenges', 'Thử thách tuần', 'cal'], ['board', 'Leaderboard', 'Bảng xếp hạng', 'trophy'], ['prog', 'My progress', 'Tiến độ của tôi', 'chart'], ['rew', 'Rewards', 'Phần thưởng', 'gift'], ['guide', 'Roadmap', 'Lộ trình', 'book']];
-function favSubj() { let b = 'bus', m = -1; SUBJ.forEach(s => { const v = CW_PACKS[s.id].reduce((a, pk) => a + ((R.subj[PACKS[pk].store] || {}).xp || 0), 0); if (v > m) { m = v; b = s.id; } }); return b; }
-function shell(main) {
+const NAV = [['home', 'Home', 'Trang chủ', 'home'], ['chal', 'Weekly challenges', 'Thử thách tuần', 'cal'], ['board', 'Leaderboard · CAT', 'Xếp hạng · Điểm TX', 'trophy'], ['prog', 'My progress', 'Tiến độ của tôi', 'chart'], ['rew', 'Rewards', 'Phần thưởng', 'gift'], ['guide', 'Roadmap', 'Lộ trình', 'book']];
+function favSubj() { let b = 'bus', m = -1; SUBJ.forEach(s => { const v = WEEKS.reduce((a, W) => a + (W.units[s.id] ? ((R.subj[PACKS[W.units[s.id]].store] || {}).xp || 0) : 0), 0); if (v > m) { m = v; b = s.id; } }); return b; }
+function shell(main, keep) {
   const el = document.getElementById('arena'), xp = allXP(), achN = PACK_KEYS.reduce((a, k) => a + Object.keys((R.subj[PACKS[k].store] || {}).ach || {}).length, 0);
+  const navOn = ['unit', 'br', 'mock'].includes(page) ? 'chal' : page;
   el.innerHTML = `<div class="layout">
   <header class="hud"><div class="me"><div class="ava">${mascot(favSubj(), 58)}</div><div><b>${esc(R.name || bi('Guest', 'Khách'))}</b><div class="lv"><span class="crown">Lv. ${lvl()}</span><span class="xp"><i style="width:${Math.round(xp % 300 / 3)}%"></i><em>${xp % 300}/300 XP</em></span></div></div></div>
-  <div class="chips"><span class="chip" title="${bi('Days in a row', 'Số ngày liên tiếp')}">${ICON.flame}${streak(R.days)} ${bi('days', 'ngày')}</span><span class="chip" title="XP">${ICON.star}${xp}</span><span class="chip" title="${bi('Badges', 'Huy hiệu')}">${ICON.gem}${achN}</span>
-  <span class="lang2"><button data-al="en" class="${vi() ? '' : 'on'}">EN</button><button data-al="vi" class="${vi() ? 'on' : ''}">VI</button></span><span class="sync">${GAS ? (gas.status === 'err' ? bi('Not saved – check internet', 'Chưa lưu – kiểm tra mạng') : bi('Saved', 'Đã lưu')) : bi('Saved in this browser', 'Lưu trên trình duyệt')}</span></div></header>
-  <nav class="side" aria-label="Menu">${NAV.map(([k, en, v, ic]) => `<button class="nav${k === page ? ' on' : ''}" data-an="${k}">${ICON[ic]}<span>${bi(en, v)}</span></button>`).join('')}</nav>
+  <div class="chips"><span class="hchip" title="${bi('Days in a row', 'Số ngày liên tiếp')}">${ICON.flame}${streak(R.days)} ${bi('days', 'ngày')}</span><span class="hchip" title="XP">${ICON.star}${xp}</span><span class="hchip" title="${bi('Badges', 'Huy hiệu')}">${ICON.gem}${achN}</span>
+  <span class="lang2"><button data-al="en" class="${vi() ? '' : 'on'}">EN</button><button data-al="vi" class="${vi() ? 'on' : ''}">VI</button></span><span class="sync">${GAS ? (gas.status === 'err' ? bi('Not saved – check internet', 'Chưa lưu – kiểm tra mạng') : bi('Saved', 'Đã lưu')) : bi('Saved in this browser', 'Lưu trên trình duyệt')}</span>${GAS ? `<button class="sw" data-aout title="${bi('Switch student', 'Đổi học sinh')}">⇄</button>` : ''}</div></header>
+  <nav class="side" aria-label="Menu">${NAV.map(([k, en, v, ic]) => `<button class="nav${k === navOn ? ' on' : ''}" data-an="${k}">${ICON[ic]}<span>${bi(en, v)}</span></button>`).join('')}<div class="sidebox" id="sidebd">${sideBoxHtml()}</div></nav>
   <div class="amain" id="amain">${main}</div></div>`;
-  scrollTo(0, 0);
+  if (!keep) scrollTo(0, 0);
+  loadBoard().then(() => { const b = $a('#sidebd'); if (b) b.innerHTML = sideBoxHtml(); });
 }
-const ROUTES = {home: () => drawHome(), chal: () => drawChal(), board: () => drawBoard(), prog: () => drawProg(), rew: () => drawRew(), guide: () => drawGuide()};
-function draw() { if (!R.name && GAS) return drawLogin(); (ROUTES[page] || drawHome)(); }
+const ROUTES = {home: drawHome, chal: drawChal, board: drawBoard, prog: drawProg, rew: drawRew, guide: drawGuide, unit: drawUnit, br: drawBranch, mock: drawMock};
+function draw(keep) { if (!R.name && GAS) return drawLogin(); (ROUTES[page] || drawHome)(keep); }
+
+/* ---------- class board (shared by sidebar + leaderboard) ---------- */
+async function loadBoard(force) {
+  if (!GAS) { boardCache = []; return boardCache; }
+  if (!force && boardCache && Date.now() - boardAt < 60000) return boardCache;
+  try { boardCache = await gcall('getBoard') || []; boardAt = Date.now(); } catch (e) { boardCache = boardCache || []; }
+  return boardCache;
+}
+function boardRows() {
+  let rows = (boardCache || []).filter(r => r.name === R.name || !/\(test\)/i.test(r.name)).map(r => r.name === R.name ? Object.assign({}, r, {stats: Object.assign({}, r.stats, R.stats), days: R.days || [], last: new Date().toISOString(), xp: Math.max(r.xp || 0, allXP())}) : r);
+  if (R.name && !rows.some(r => r.name === R.name)) rows.push({name: R.name, stats: R.stats, days: R.days || [], last: new Date().toISOString(), xp: allXP()});
+  const ow = openWeeks().filter(W => Object.keys(W.units).length);
+  return rows.map(r => { const st = r.stats || {}; const pks = ow.flatMap(W => Object.values(W.units));
+    const sc = pks.length ? Math.round(pks.reduce((a, pk) => a + uSc(st, pk), 0) / pks.length) : 0, done = pks.length ? Math.round(pks.reduce((a, pk) => a + uPct(st, pk), 0) / pks.length) : 0;
+    return Object.assign({}, r, {sc, done, str: streak(r.days), cats: CATS.map(C => SUBJ.map(s => catMark(C, st, r.days, s.id)))}); })
+    .sort((a, b) => b.sc - a.sc || b.done - a.done || (b.xp || 0) - (a.xp || 0));
+}
+function sideBoxHtml() {
+  const B = boardRows(), me = B.find(r => r.name === R.name);
+  const top = B.slice(0, 5).map((r, i) => `<li class="${r.name === R.name ? 'mine' : ''}"><b>${i + 1}</b><span>${esc(r.name)}</span><em>${r.sc}%</em></li>`).join('');
+  const myCat = me ? CATS.map(C => `<div class="sc"><small>CAT ${C.n}</small>${SUBJ.map((s, j) => `<span title="${s.name}" style="--c:${s.col}">${s.name.slice(0, 3)} ${markPill(me.cats[C.n - 1][j].mark)}</span>`).join('')}</div>`).join('') : '';
+  return `<h4>${ICON.trophy}${bi('Leaderboard', 'Xếp hạng')}</h4><ol>${top || `<li><span>${bi('Loading…', 'Đang tải…')}</span></li>`}</ol>${me && B.indexOf(me) > 4 ? `<p class="me">#${B.indexOf(me) + 1} ${esc(me.name)} · ${me.sc}%</p>` : ''}<h4>${bi('My CAT marks', 'Điểm TX của em')}</h4>${myCat}<button class="lnk" data-an="board">${bi('See all', 'Xem tất cả')} →</button>`;
+}
 
 /* ---------- login ---------- */
 function drawLogin() {
@@ -1469,143 +1517,246 @@ function drawLogin() {
   <button class="btn" id="ago" disabled>${bi('Enter the arena', 'Vào đấu trường')}</button></div></div>`;
   const sel = $a('#anm'), b = $a('#ago');
   sel.onchange = () => b.disabled = !sel.value;
-  b.onclick = () => { if (!sel.value) return; b.disabled = true; b.textContent = bi('Loading…', 'Đang tải…'); gasSwitch(sel.value).then(() => { markDay(); draw(); }); };
+  b.onclick = () => { if (!sel.value) return; b.disabled = true; b.textContent = bi('Loading…', 'Đang tải…'); gasSwitch(sel.value).then(() => { markDay(); page = 'home'; draw(); }); };
 }
 
 /* ---------- home ---------- */
-function plateTasks(W, sid) { return (W.tasks[sid] || []).filter(t => PACKS[t.pk]); }
+function catNote() {
+  return `<div class="cwbox"><b class="r">${bi('Coursework (CAT) marks: every 2 weeks = 1 mark out of 10 for each subject.', 'Điểm thường xuyên (CAT): mỗi 2 tuần = 1 cột điểm (thang 10) cho mỗi môn.')}</b> ${bi('<b>CAT 1</b> = Week 2 · <b>CAT 2</b> = average of Weeks 3 and 4. Mark = % of the unit’s questions you got right the first time (theory quizzes + mock test; questions not done count as wrong) <b>+ up to 1 point (10%) for logging in every day</b> in that period.', '<b>CAT 1</b> = Tuần 2 · <b>CAT 2</b> = trung bình Tuần 3 và Tuần 4. Điểm = % câu đúng ngay lần đầu trên tổng số câu của unit (quiz lý thuyết + mock test; câu chưa làm tính là sai) <b>+ tối đa 1 điểm (10%) nếu em vào học mỗi ngày</b> trong giai đoạn đó.')}</div>`;
+}
+function weekRange(W) { return dmy(W.start) + ' – ' + dmy(dstr(dnum(W.start) + 6)); }
 function drawHome() {
-  const W = WEEKS[selW], cw = curWeekIdx();
+  const W = WEEKS[selW], open = wOpen(W);
   const plates = SUBJ.map(s => { const [x, y] = PLATES[s.id]; return `<button class="plate" data-as="${s.id}" style="left:${x}%;top:${y}%;background:${s.col}"><b>${s.name}</b><small>IGCSE (${s.code}) · ${weekSubjPct(W, s.id)}%</small></button>`; }).join('');
   const isles = SUBJ.map(s => `<button class="isle" data-as="${s.id}" style="background:${s.col}">${mascot(s.id, 48)}<span><b>${s.name}</b><small>IGCSE ${s.code} · ${weekSubjPct(W, s.id)}%</small></span></button>`).join('');
-  const nodes = WEEKS.map((X, i) => { const p = weekPct(X), st = p >= 100 ? 'done' : X.mid ? 'mid' : 'open';
-    return `<button class="node ${st}${i === selW ? ' cur' : ''}" data-aw="${i}">Week ${X.w}${i === selW ? ICON.play : p >= 100 ? ICON.check : ''}<small>${ddmm(X.start)}</small>${X.mid ? '<em>MIDTERM</em>' : ''}</button>`; }).join('');
-  const counts = SUBJ.map(s => `<div class="count" style="border-color:${s.col};color:${s.col}">${s.name}<b>${weekSubjPct(W, s.id)}%</b></div>`).join('');
-  const done = weekPct(W) >= 100, claimed = (R.chest || {})['w' + W.w];
+  const nodes = WEEKS.map((X, i) => { const o = wOpen(X), p = weekPct(X), st = !o ? 'locked' : p >= 100 ? 'done' : X.mid ? 'mid' : 'open';
+    return `<button class="node ${st}${i === selW ? ' cur' : ''}" data-aw="${i}">Week ${X.w}${!o ? ICON.lock : i === selW ? ICON.play : p >= 100 ? ICON.check : ''}<small>${ddmm(X.open)}</small>${X.mid ? '<em>MIDTERM</em>' : ''}</button>`; }).join('');
+  const units = SUBJ.map(s => { const pk = W.units[s.id]; if (!pk || !PACKS[pk]) return ''; const P = PACKS[pk], p = uPct(R.stats, pk);
+    return `<button class="ubtn" data-au="${pk}" style="--c:${s.col}">${mascot(s.id, 40)}<span><b>${s.name} · ${esc(tx(P.c6.label))}</b><small>${esc(tx(P.c6.title))}</small><i class="abar"><i style="width:${p}%"></i></i></span><em>${p}%</em></button>`; }).join('');
+  const done = open && Object.keys(W.units).length && weekPct(W) >= 100, claimed = (R.chest || {})['w' + W.w];
+  const body = !open ? `<p class="note">${ICON.lock} ${bi('This week opens on ' + dmy(W.open) + '.', 'Tuần này mở vào ' + dmy(W.open) + '.')}</p>` : !units ? `<p class="note">${bi('Midterm 3 revision content is coming soon – your teacher will open it here.', 'Nội dung ôn giữa kỳ 3 sẽ được cập nhật sớm – cô sẽ mở ở đây.')}</p>` : `<p class="note">${bi('Each unit: study every theory branch and finish its quiz, then take the mock test (practice or test mode).', 'Mỗi unit: học từng nhánh lý thuyết và làm xong quiz, sau đó làm mock test (chế độ luyện tập hoặc kiểm tra).')}</p><div class="ulist">${units}</div>`;
   shell(`<div class="banner"><span class="cls">${CLASS}</span><b>IGCSE Learning Arena</b></div>
   <div class="scene">${SCENE}${plates}</div><div class="isles">${isles}</div>
   <div class="path">${nodes}</div>
-  <div class="bottom"><div class="panel"><h3>Week ${W.w} ${bi('challenges', '– thử thách')}</h3><p class="wk">${W.term} · ${dmy(W.start)} – ${dmy(new Date((dnum(W.start) + 6) * DAY).toISOString().slice(0, 10))}${selW === cw && today() >= W.start ? ' · ' + bi('this week', 'tuần này') : ''}</p>
-   <p class="note">${W.mid ? bi('Midterm 3 week: no new chapters – redo your mistakes in every chapter (Mission 5 · Mastery) and revise the weak points shown in My progress.', 'Tuần thi giữa kỳ 3: không có chương mới – làm lại câu sai ở mọi chương (Nhiệm vụ 5 · Làm chủ) và ôn các phần yếu trong Tiến độ của tôi.') : bi('Tap an island to start. Finish all the missions of each subject this week.', 'Bấm vào một hòn đảo để bắt đầu. Hoàn thành mọi nhiệm vụ của từng môn trong tuần này.')}</p>
-   <div class="counts">${counts}</div>${cwNote()}</div>
+  <div class="bottom"><div class="panel"><h3>Week ${W.w} ${bi('challenges', '– thử thách')}</h3><p class="wk">${W.term} · ${weekRange(W)}${selW === curWeekIdx() && open ? ' · ' + bi('this week', 'tuần này') : ''}</p>${body}${catNote()}</div>
   <div class="panel"><h3>${bi('Week chest', 'Rương tuần')}</h3><div class="reward">${CHEST}<div style="flex:1"><div class="meter"><i style="width:${weekPct(W)}%"></i><em>${weekPct(W)}% ${bi('done', 'hoàn thành')}</em></div>
-   <p class="note">${claimed ? bi('Week chest opened!', 'Đã mở rương tuần!') : done ? bi('All tasks done – open the chest!', 'Xong hết nhiệm vụ – mở rương thôi!') : bi('Finish every task this week to open the chest.', 'Hoàn thành mọi nhiệm vụ trong tuần để mở rương.')}</p>${!claimed && done ? `<button class="btn" id="aclaim">${bi('Open chest', 'Mở rương')}</button>` : ''}</div></div></div></div>`);
+   <p class="note">${claimed ? bi('Week chest opened!', 'Đã mở rương tuần!') : done ? bi('All units done – open the chest!', 'Xong hết các unit – mở rương thôi!') : bi('Finish every unit this week to open the chest.', 'Hoàn thành mọi unit trong tuần để mở rương.')}</p>${!claimed && done ? `<button class="btn" id="aclaim">${bi('Open chest', 'Mở rương')}</button>` : ''}</div></div>
+   <div class="sidemob">${sideBoxHtml()}</div></div></div>`);
   const c = $a('#aclaim'); if (c) c.onclick = () => { R.chest = R.chest || {}; R.chest['w' + W.w] = Date.now(); save(); toast(bi('Well done! Week chest ' + W.w + ' opened.', 'Giỏi lắm! Đã mở rương tuần ' + W.w + '.')); drawHome(); };
   const cur = $a('.node.cur'); if (cur) cur.scrollIntoView({inline: 'center', block: 'nearest'});
 }
-function cwNote() {
-  return `<div class="cwbox"><b class="r">${bi('Weeks 2–3 = 1 coursework mark (out of 10) for each subject.', 'Tuần 2–3 = 1 cột điểm thường xuyên (thang 10) cho mỗi môn.')}</b> ${bi('Mark = average % correct (first try, out of all questions) of the Week 2 and Week 3 chapters, <b>+ up to 1 point (10%) for logging in every day</b> from 21/12 to 03/01. A chapter you do not start counts as 0%.', 'Điểm = trung bình % câu đúng (lần đầu, trên tổng số câu) của chương Tuần 2 và Tuần 3, <b>+ tối đa 1 điểm (10%) nếu em vào học mỗi ngày</b> từ 21/12 đến 03/01. Chương không làm = 0%.')}</div>`;
-}
-
-/* ---------- enter a chapter ---------- */
-function enter(pk) {
-  if (!PACKS[pk]) return;
-  off(); activate(pk); save(); go('chapter-6');
-}
 function subjChooser(sid) {
-  const W = WEEKS[selW], ts = plateTasks(W, sid);
-  if (ts.length === 1) return enter(ts[0].pk);
-  page = 'chal'; drawChal(sid);
+  const W = WEEKS[selW];
+  if (!wOpen(W)) { toast(bi('Week ' + W.w + ' opens on ' + dmy(W.open) + '.', 'Tuần ' + W.w + ' mở vào ' + dmy(W.open) + '.')); return; }
+  const pk = W.units[sid]; if (pk && PACKS[pk]) openUnit(pk); else toast(bi('No unit this week yet.', 'Tuần này chưa có unit.'));
+}
+function openUnit(pk) {
+  const W = weekOfPk(pk); if (W && !wOpen(W)) { toast(bi('Opens on ' + dmy(W.open) + '.', 'Mở vào ' + dmy(W.open) + '.')); return; }
+  curPk = pk; page = 'unit'; useUnit(pk); save(); draw();
 }
 
 /* ---------- weekly challenges ---------- */
-function drawChal(focus) {
-  const W = WEEKS[selW];
-  const tabs = WEEKS.map((X, i) => `<button class="tab${i === selW ? ' on' : ''}" data-aw2="${i}" style="${i === selW ? 'background:var(--navy)' : ''}">Week ${X.w}${X.mid ? ' · Midterm' : ''}</button>`).join('');
-  const blocks = SUBJ.map(s => { const ts = plateTasks(W, s.id);
-    const rows = ts.map(t => { const P = PACKS[t.pk], md = store(t.pk).md || {}, p = taskPct(t, R.stats);
-      const ms = P.missions.filter(m => !t.mis || t.mis.includes(m.n)).map(m => `<span class="${md[m.n] ? 'ok' : ''}">${md[m.n] ? '✓ ' : ''}${m.n}. ${esc(tx(m))}</span>`).join('');
-      return `<div class="task" style="--c:${s.col}">${mascot(s.id, 46)}<div><b>${esc(tx(P.c6.label))}: ${esc(tx(P.c6.title))}</b><span class="asub">${t.mis ? bi('Missions', 'Nhiệm vụ') + ' ' + t.mis.join(', ') : bi('All 5 missions', 'Cả 5 nhiệm vụ')} · ${p}%</span><div class="mlist">${ms}</div></div><button class="btn navy" data-ap="${t.pk}">${p >= 100 ? bi('Review', 'Xem lại') : p ? bi('Continue', 'Tiếp tục') : bi('Start', 'Bắt đầu')}</button><div class="abar"><i style="width:${p}%"></i></div></div>`; }).join('');
-    return `<div class="card" id="ac-${s.id}" style="margin-bottom:12px;border-top:6px solid ${s.col}"><div class="row">${mascot(s.id, 52)}<h3>${s.name} <span class="note">IGCSE ${s.code}</span></h3></div>${rows || `<p class="note">${bi('No task this week.', 'Tuần này không có nhiệm vụ.')}</p>`}</div>`; }).join('');
-  shell(`<h2>Week ${W.w} ${bi('challenges', '– thử thách')}</h2><p class="note">${W.term} · ${dmy(W.start)} – ${dmy(new Date((dnum(W.start) + 6) * DAY).toISOString().slice(0, 10))}</p><div class="tabs">${tabs}</div>${W.cw ? cwNote() : ''}${blocks}`);
-  if (focus) { const e = $a('#ac-' + focus); if (e) e.scrollIntoView({block: 'start'}); }
+function drawChal() {
+  const W = WEEKS[selW], open = wOpen(W);
+  const tabs = WEEKS.map((X, i) => `<button class="tab${i === selW ? ' on' : ''}" data-aw2="${i}" style="${i === selW ? 'background:var(--navy)' : ''}">${wOpen(X) ? '' : '🔒 '}Week ${X.w}${X.mid ? ' · Midterm' : ''}</button>`).join('');
+  const cur = BC.P && BC.P.key;
+  const blocks = !open ? `<div class="card"><p class="note">${ICON.lock} ${bi('Opens on ' + dmy(W.open) + '.', 'Mở vào ' + dmy(W.open) + '.')}</p></div>` : SUBJ.map(s => { const pk = W.units[s.id]; if (!pk || !PACKS[pk]) return '';
+    useUnit(pk); const U = UNITS[pk], P = PACKS[pk], p = uPct(R.stats, pk);
+    const brs = U.branches.map((b, i) => { const t = brStat(b); return `<span class="${t.done ? 'ok' : ''}">${t.done ? '✓ ' : ''}${esc(b.no)} ${esc(bi(b.en, b.vi))} · ${t.n}/${t.of}</span>`; }).join('');
+    const mk = (S.mock || {});
+    return `<div class="card" style="margin-bottom:12px;border-top:6px solid ${s.col}"><div class="row">${mascot(s.id, 52)}<h3>${s.name} · ${esc(tx(P.c6.label))}: ${esc(tx(P.c6.title))} <span class="note">IGCSE ${s.code}</span></h3></div>
+     <div class="task" style="--c:${s.col}"><div><span class="asub">${bi('Theory branches + quizzes', 'Nhánh lý thuyết + quiz')}</span><div class="mlist">${brs}<span class="${mk.best != null ? 'ok' : ''}">${mk.best != null ? '✓ ' : ''}${bi('Mock test', 'Mock test')}${mk.best != null ? ' · ' + mk.best + '%' : ''}</span></div></div><button class="btn navy" data-au="${pk}">${p >= 100 ? bi('Review', 'Xem lại') : p ? bi('Continue', 'Tiếp tục') : bi('Start', 'Bắt đầu')}</button><div class="abar"><i style="width:${p}%"></i></div></div></div>`; }).join('') || `<div class="card"><p class="note">${bi('Midterm 3 revision content is coming soon.', 'Nội dung ôn giữa kỳ 3 sẽ được cập nhật sớm.')}</p></div>`;
+  if (cur && PACKS[cur]) activate(cur);
+  shell(`<h2>Week ${W.w} ${bi('challenges', '– thử thách')}</h2><p class="note">${W.term} · ${weekRange(W)}</p><div class="tabs">${tabs}</div>${catNote()}${blocks}`);
 }
 
-/* ---------- leaderboard + coursework ---------- */
+/* ---------- unit page ---------- */
+function unitHead(pk, sub) {
+  const P = PACKS[pk], s = SUBJ.find(x => weekOfPk(pk) && weekOfPk(pk).units[x.id] === pk) || SUBJ[0], W = weekOfPk(pk);
+  return `<div class="uhead" style="--c:${s.col}">${mascot(s.id, 64)}<div><span class="crumb"><a href="#" data-an="chal">Week ${W ? W.w : ''}</a> › ${s.name}</span><h2>${esc(tx(P.c6.label))}: ${esc(tx(P.c6.title))}</h2><span class="note">${esc(P.c6.pages || '')}${sub ? ' · ' + sub : ''}</span></div></div>`;
+}
+function drawUnit() {
+  const pk = curPk; if (!pk || !UNITS[pk]) { page = 'chal'; return drawChal(); }
+  useUnit(pk); const U = UNITS[pk], P = PACKS[pk], s = SUBJ.find(x => x.id === U.sid), allDone = unitBrDone(pk), mk = S.mock || {};
+  const obj = P.c6.objectives ? `<details class="card obj"><summary>${bi('Learning intentions', 'Mục tiêu bài học')}</summary><ul>${(P.c6.objectives[L()] || []).map(o => `<li>${o}</li>`).join('')}</ul></details>` : '';
+  const cards = U.branches.map((b, i) => { const t = brStat(b);
+    return `<button class="brcard ${t.done ? 'done' : t.n ? 'go' : ''}" data-ab="${i}" style="--c:${s.col}"><span class="no">${esc(b.no)}</span><span class="tt"><b>${esc(bi(b.en, b.vi))}</b><small>${bi('Theory + quiz', 'Lý thuyết + quiz')} · ${t.of} ${bi('questions', 'câu')}</small><i class="abar"><i style="width:${Math.round(t.n / t.of * 100)}%"></i></i></span><em>${t.done ? ICON.check : t.n + '/' + t.of}</em></button>`; }).join('');
+  const st = R.stats[pk] || {};
+  shell(`${unitHead(pk)}
+  <div class="counts" style="margin:10px 0 12px"><div class="count" style="border-color:${s.col};color:${s.col}">${bi('Done', 'Đã làm')}<b>${st.up || 0}%</b></div><div class="count" style="border-color:#e09a00;color:#a86b00">${bi('Correct (1st try)', 'Đúng lần đầu')}<b>${st.u || 0}%</b></div><div class="count" style="border-color:var(--navy);color:var(--navy)">${bi('Mock test', 'Mock test')}<b>${mk.best != null ? mk.best + '%' : '—'}</b></div></div>
+  ${obj}<h3 style="margin:14px 0 8px">${bi('1 · Theory branches', '1 · Các nhánh lý thuyết')}</h3><p class="note">${bi('Read each branch, then finish its quiz (every question must be answered).', 'Đọc từng nhánh rồi làm xong quiz (phải trả lời hết mọi câu).')}</p><div class="brlist">${cards}</div>
+  <h3 style="margin:18px 0 8px">${bi('2 · Mock test (tổng ôn)', '2 · Mock test (tổng ôn)')}</h3>
+  <div class="card mockc ${allDone || isTest() ? '' : 'locked'}" style="border-top:6px solid ${s.col}"><p>${bi(U.sid === 'eng' ? '15 questions on vocabulary and grammar.' : '15 questions: exam-style (Cambridge paper format) + Coursebook/Workbook.', U.sid === 'eng' ? '15 câu từ vựng và ngữ pháp.' : '15 câu: dạng đề thi (theo format đề Cambridge) + Coursebook/Workbook.')}</p>
+   ${allDone || isTest() ? `<div class="row"><button class="btn" data-am="p">${bi('Practice mode', 'Chế độ luyện tập')}</button><button class="btn navy" data-am="t">${bi('Test mode', 'Chế độ kiểm tra')}</button></div><p class="note">${bi('Practice: answers and explanations after each question. Test: timed, results at the end.', 'Luyện tập: có đáp án, giải thích sau mỗi câu. Kiểm tra: có giờ, xem kết quả cuối bài.')}${mk.last != null ? ' · ' + bi('Last test', 'Lần gần nhất') + ': ' + mk.last + '% · ' + bi('Best', 'Cao nhất') + ': ' + mk.best + '%' : ''}</p>` : `<p class="note">${ICON.lock} ${bi('Finish all the theory quizzes to unlock the mock test.', 'Hoàn thành mọi quiz lý thuyết để mở mock test.')}</p>`}</div>`);
+}
+function termCards(subs) {
+  const vs = BC.vocab.filter(v => subs.includes(v.sub)); if (!vs.length) return '';
+  return `<details class="card terms" open><summary>${bi('Key terms', 'Thuật ngữ chính')} (${vs.length})</summary><div class="tgrid">${vs.map(v => `<div class="term"><b>${esc(v.t)}</b>${v.ipa ? ` <span class="ipa">${esc(v.ipa)}</span>` : ''} ${sayBtn(v)}<div class="vimean">${esc(v.vi)}</div><p>${bi(esc(v.en), esc(v.vd))}</p><p class="fbo">${bi(esc(v.vd), esc(v.en))}</p>${v.ex ? `<p class="ex"><i>${esc(v.ex)}</i>${v.exv ? `<br><small>${esc(v.exv)}</small>` : ''}</p>` : ''}</div>`).join('')}</div></details>`;
+}
+function drawBranch(keep) {
+  const pk = curPk, U = UNITS[pk]; if (!U) { page = 'chal'; return drawChal(); }
+  useUnit(pk); const b = U.branches[curB], s = SUBJ.find(x => x.id === U.sid);
+  const theory = b.subs.map(id => SUB[id]).filter(Boolean).map(x => `<section class="card theory"><h3>${x.no ? esc(x.no) + ' · ' : ''}${esc(tx(x))}</h3>${blocksHtml(x.blocks, true)}</section>`).join('');
+  const t = brStat(b), qs = b.q.map(id => QBY[id]).filter(Boolean);
+  const nav = `<div class="row brnav">${curB > 0 ? `<button class="btn ghost" data-ab="${curB - 1}">← ${esc(U.branches[curB - 1].no)}</button>` : ''}<button class="btn ghost" data-au="${pk}">${bi('Unit menu', 'Về unit')}</button>${curB < U.branches.length - 1 ? `<button class="btn" data-ab="${curB + 1}">${esc(U.branches[curB + 1].no)} →</button>` : `<button class="btn" data-au="${pk}">${bi('Mock test', 'Mock test')} →</button>`}</div>`;
+  shell(`${unitHead(pk, esc(b.no) + ' ' + esc(bi(b.en, b.vi)))}<div class="tabs">${U.branches.map((x, i) => `<button class="tab${i === curB ? ' on' : ''}" data-ab="${i}" style="${i === curB ? 'background:' + s.col : ''}">${brStat(x).done ? '✓ ' : ''}${esc(x.no)}</button>`).join('')}</div>
+   <h3 style="margin:10px 0">${bi('Theory', 'Lý thuyết')} · ${esc(b.no)}</h3>${theory}${termCards(b.subs)}
+   <h3 style="margin:16px 0 6px" id="brquiz">${bi('Quiz', 'Quiz')} · ${esc(b.no)} <span class="note">(${qs.length} ${bi('questions – answer them all', 'câu – trả lời hết')})</span></h3>
+   <div class="qbar" id="qbar">${qbarHtml(t)}</div><div class="quiz">${qs.map(q => qCard(q, '')).join('')}</div>${nav}`, keep);
+}
+const qbarHtml = t => `<span>${t.n}/${t.of} ${bi('answered', 'đã làm')}</span><span class="abar"><i style="width:${Math.round(t.n / t.of * 100)}%"></i></span><span>${bi('Correct 1st try', 'Đúng lần đầu')}: ${t.sc}%</span>${t.done ? `<span class="donechip">✓ ${bi('Branch complete', 'Hoàn thành nhánh')}</span>` : ''}`;
+
+/* ---------- mock test ---------- */
+function drawMock(keep) {
+  const pk = curPk, U = UNITS[pk]; if (!U) { page = 'chal'; return drawChal(); }
+  useUnit(pk); const qs = U.mock.map(id => QBY[id]).filter(Boolean), s = SUBJ.find(x => x.id === U.sid), mk = (S.mock ||= {});
+  const tabs = `<div class="tabs"><button class="tab${mockMode === 'p' ? ' on' : ''}" data-am="p" style="${mockMode === 'p' ? 'background:' + s.col : ''}">${bi('Practice mode', 'Luyện tập')}</button><button class="tab${mockMode === 't' ? ' on' : ''}" data-am="t" style="${mockMode === 't' ? 'background:var(--navy)' : ''}">${bi('Test mode', 'Kiểm tra')}</button></div>`;
+  let body = '';
+  if (mockMode === 'p') {
+    const n = qs.filter(q => qDone(q.id)).length;
+    body = `<p class="note">${bi('Answer each question – the answer, explanation and evidence appear straight away.', 'Trả lời từng câu – đáp án, giải thích và căn cứ hiện ngay.')} · ${n}/${qs.length}</p><div class="quiz">${qs.map(q => qCard(q, 'mk')).join('')}</div>`;
+  } else if (mk.run) {
+    body = `<div class="timer" id="atimer"></div><form id="tform" class="tform">${qs.map((q, i) => testItem(q, i)).join('')}<button class="btn" type="submit">${bi('Submit', 'Nộp bài')}</button></form>`;
+  } else if (mk.rev) {
+    const r = mk.rev;
+    body = `<div class="card result"><h3>${bi('Result', 'Kết quả')}: ${r.ok}/${r.n} · ${Math.round(r.ok / r.n * 100)}%</h3><p class="note">${bi('Best', 'Cao nhất')}: ${mk.best}% · ${bi('Tries', 'Số lần')}: ${mk.tries || 1}</p><button class="btn" data-amt="start">${bi('Try again', 'Làm lại')}</button></div>
+     ${qs.map((q, i) => `<article class="q ${r.res[q.id] ? 'ok' : ''}"><div class="stem"><b>${i + 1}.</b> ${qt(q).q}</div><p class="yours">${bi('Your answer', 'Em trả lời')}: <b>${esc(r.give[q.id] || '—')}</b> ${r.res[q.id] ? '✅' : '❌'}</p>${fbFull(q, r.res[q.id], true)}</article>`).join('')}`;
+  } else {
+    body = `<div class="card"><h3>${bi('Test mode', 'Chế độ kiểm tra')}</h3><p>${bi(qs.length + ' questions · 25 minutes · no answers until you submit. Your first answer to each question counts towards your CAT mark.', qs.length + ' câu · 25 phút · không hiện đáp án cho đến khi nộp. Lần trả lời đầu tiên của mỗi câu được tính vào điểm TX.')}</p><button class="btn navy" data-amt="start">${bi('Start the test', 'Bắt đầu kiểm tra')}</button>${mk.best != null ? `<p class="note">${bi('Best', 'Cao nhất')}: ${mk.best}%</p>` : ''}</div>`;
+  }
+  shell(`${unitHead(pk, bi('Mock test', 'Mock test'))}${tabs}${body}<div class="row brnav"><button class="btn ghost" data-au="${pk}">${bi('Unit menu', 'Về unit')}</button></div>`, keep);
+  if (mockMode === 't' && mk.run) runTimer();
+}
+function testItem(q, i) {
+  const Q = qt(q), name = 'tq-' + q.id;
+  let body = '';
+  if (q.type === 'mcq' || q.type === 'tf') body = Q.o.map((o, j) => `<label class="topt"><input type="radio" name="${name}" value="${j}"> <span class="k">${String.fromCharCode(65 + j)}</span><span>${o}</span></label>`).join('');
+  else if (q.type === 'multi') body = Q.o.map((o, j) => `<label class="topt"><input type="checkbox" name="${name}" value="${j}"> <span>${o}</span></label>`).join('');
+  else body = `<input class="tin" name="${name}" autocomplete="off" inputmode="${q.type === 'calc' ? 'decimal' : 'text'}" aria-label="${bi('Answer', 'Đáp án')}">${q.unit ? ' ' + esc(q.unit) : ''}`;
+  return `<fieldset class="q"><legend><b>${i + 1}.</b> ${Q.q}</legend>${body}</fieldset>`;
+}
+function runTimer() {
+  clearInterval(timerT);
+  const tick = () => { const mk = S.mock || {}, el = $a('#atimer'); if (!mk.run || !el) { clearInterval(timerT); return; }
+    const left = Math.max(0, mk.run.end - Date.now()), m = Math.floor(left / 60000), s = Math.floor(left % 60000 / 1000);
+    el.textContent = '⏱ ' + m + ':' + String(s).padStart(2, '0'); el.classList.toggle('low', left < 120000);
+    if (!left) { clearInterval(timerT); submitTest(); } };
+  tick(); timerT = setInterval(tick, 1000);
+}
+function submitTest() {
+  const U = UNITS[curPk], f = $a('#tform'), mk = S.mock || {}; if (!U || !mk.run) return;
+  const res = {}, give = {}; let ok = 0;
+  U.mock.forEach(id => { const q = QBY[id]; if (!q) return; const name = 'tq-' + id, Q = qt(q); let good = false, g = '';
+    if (q.type === 'mcq' || q.type === 'tf') { const c = f && f.querySelector(`input[name="${name}"]:checked`); if (c) { g = String.fromCharCode(65 + +c.value) + '. ' + Q.o[+c.value].replace(/<[^>]+>/g, ''); good = +c.value === q.ans; } }
+    else if (q.type === 'multi') { const c = f ? [...f.querySelectorAll(`input[name="${name}"]:checked`)].map(x => +x.value) : []; g = c.map(j => String.fromCharCode(65 + j)).join(', '); good = c.length === q.ans.length && q.ans.every(j => c.includes(j)); }
+    else { const v = ((f && f.querySelector(`input[name="${name}"]`)) || {}).value || ''; g = v.trim(); if (g) { if (q.type === 'calc') { const n = parseNum(g); good = !isNaN(n) && Math.abs(n - q.ans) <= (q.tol || 0.001); } else good = q.ans.some(a => norm(a) === norm(g)); } }
+    res[id] = good; give[id] = g; if (good) ok++;
+    const key = 'mk:' + id, st = S.ans[key] || {};
+    if (!st.c && g) recordSingle(q, key, good);
+  });
+  const n = U.mock.filter(id => QBY[id]).length, p = Math.round(ok / n * 100);
+  S.mock = {rev: {ok, n, res, give, at: Date.now()}, last: p, best: Math.max(p, mk.best || 0), tries: (mk.tries || 0) + 1};
+  clearInterval(timerT); checkMissions(); save(); R.stats[curPk] = subjStats(); save();
+  toast(bi('Submitted: ', 'Đã nộp: ') + ok + '/' + n);
+  drawMock();
+}
+
+/* ---------- leaderboard + CAT ---------- */
 async function drawBoard() {
   shell(`<h2>${bi('Leaderboard', 'Bảng xếp hạng')}</h2><p class="note">${bi('Loading…', 'Đang tải…')}</p>`);
-  let rows = [];
-  try { R.stats[BC.P.key] = subjStats(); if (R.name && GAS) await gasPush(); rows = GAS ? await gcall('getBoard') : []; } catch (e) {}
+  try { R.stats[BC.P.key] = subjStats(); if (R.name && GAS) await gasPush(); await loadBoard(true); } catch (e) {}
   if (page !== 'board') return;
-  rows = (rows || []).filter(r => r.name === R.name || !/\(test\)/i.test(r.name)).map(r => r.name === R.name ? Object.assign({}, r, {stats: Object.assign({}, r.stats, R.stats), days: R.days || [], last: new Date().toISOString(), xp: Math.max(r.xp || 0, allXP())}) : r);
-  if (!rows.some(r => r.name === R.name) && R.name) rows.push({name: R.name, stats: R.stats, days: R.days || [], last: new Date().toISOString(), xp: allXP()});
-  const W = WEEKS[selW];
-  const calc = r => { const st = r.stats || {}; const per = SUBJ.map(s => { const ps = CW_PACKS[s.id]; return Math.round(ps.reduce((a, pk) => a + (statOf(st, pk).pct || 0), 0) / ps.length); });
-    const scs = PACK_KEYS.map(pk => statOf(st, pk).sc || 0);
-    return Object.assign({}, r, {per, done: Math.round(per.reduce((a, b) => a + b, 0) / per.length), sc: Math.round(scs.reduce((a, b) => a + b, 0) / scs.length), wk: Math.round(SUBJ.reduce((a, s) => a + ((W.tasks[s.id] || []).reduce((x, t) => x + taskPct(t, st, r.name === R.name ? R.subj : (r.subj || {})), 0) / Math.max(1, (W.tasks[s.id] || []).length)), 0) / SUBJ.length), str: streak(r.days), marks: SUBJ.map(s => cwMark(st, r.days, s.id))}); };
-  const B = rows.map(calc).sort((a, b) => b.done - a.done || b.sc - a.sc || (b.xp || 0) - (a.xp || 0));
-  const me = B.find(r => r.name === R.name);
+  const B = boardRows(), me = B.find(r => r.name === R.name);
   const ago = s => { if (!s) return '—'; const m = Math.round((Date.now() - new Date(s).getTime()) / 60000); return m < 2 ? bi('online now', 'vừa xong') : m < 60 ? m + bi(' min ago', ' phút trước') : m < 1440 ? Math.round(m / 60) + bi(' h ago', ' giờ trước') : Math.round(m / 1440) + bi(' days ago', ' ngày trước'); };
-  const head = me ? `<div class="counts" style="margin:10px 0 14px"><div class="count" style="border-color:var(--navy);color:var(--navy)">${bi('Rank', 'Hạng')}<b>#${B.indexOf(me) + 1} / ${B.length}</b></div><div class="count" style="border-color:#2fa45a;color:#1f7a40">${bi('% learned', '% hoàn thành')}<b>${me.done}%</b></div><div class="count" style="border-color:#e09a00;color:#a86b00">${bi('% correct', '% đúng')}<b>${me.sc}%</b></div><div class="count" style="border-color:#f07a1a;color:#c25400">${bi('Day streak', 'Chuỗi ngày')}<b>${me.str}</b></div></div>` : '';
-  const table = `<div class="card scroll"><table class="lb"><thead><tr><th>#</th><th>${bi('Student', 'Học sinh')}</th><th>Week ${W.w}</th><th>${bi('Learned', 'Hoàn thành')}</th><th>${bi('Correct', 'Đúng')}</th><th>XP</th><th>${bi('Streak', 'Chuỗi')}</th><th>${bi('Last seen', 'Lần cuối')}</th></tr></thead><tbody>${B.map((r, i) =>
-    `<tr class="${r.name === R.name ? 'mine' : ''}"><td><b>${i + 1}</b></td><td><span class="who">${mascot(SUBJ[[...r.name].reduce((a, c) => a + c.charCodeAt(0), 0) % 4].id, 34)}${esc(r.name)}</span></td><td>${r.wk}%</td><td>${r.done}%</td><td>${r.sc}%</td><td>${r.xp || 0}</td><td>${r.str} ${bi('days', 'ngày')}</td><td>${ago(r.last)}</td></tr>`).join('')}</tbody></table>
-   <p class="note">${bi('“Learned” = missions finished in all chapters. “Correct” = questions answered correctly the first time, out of all questions.', '“Hoàn thành” = nhiệm vụ đã xong ở mọi chương. “Đúng” = số câu đúng ngay lần đầu trên tổng số câu.')}</p></div>`;
-  const cw = `<div class="card scroll" style="margin-top:14px;border-top:6px solid #d62828"><h2 style="color:#d62828">${bi('Coursework mark · Weeks 2–3', 'Điểm thường xuyên · Tuần 2–3')}</h2>${cwNote()}
-   <table class="lb"><thead><tr><th>${bi('Student', 'Học sinh')}</th>${SUBJ.map(s => `<th style="color:${s.col}">${s.name}</th>`).join('')}<th>${bi('Days logged in', 'Ngày vào học')}</th></tr></thead><tbody>${B.slice().sort((a, b) => a.name.localeCompare(b.name)).map(r => { const b = cwBonus(r.days);
-     return `<tr class="${r.name === R.name ? 'mine' : ''}"><td><b>${esc(r.name)}</b></td>${r.marks.map(m => `<td>${m.started ? markPill(m.mark) : markPill(null)}<span class="asub">${Math.round(m.avg)}% + ${m.bonus.toFixed(1)}</span></td>`).join('')}<td>${b.elapsed ? b.n + ' / ' + b.elapsed : bi('from 21/12', 'từ 21/12')}</td></tr>`; }).join('')}</tbody></table>
-   <p class="note"><span class="mark a">8–10</span> <span class="mark b">6.5–7.9</span> <span class="mark c">5–6.4</span> <span class="mark d">${bi('below 5', 'dưới 5')}</span> · ${bi('Marks start counting on 21/12.', 'Điểm bắt đầu tính từ 21/12.')}</p></div>`;
-  shell(`<h2>${bi('Leaderboard', 'Bảng xếp hạng')} · Week ${W.w}</h2>${head}${table}${cw}`);
+  const ow = openWeeks().filter(W => Object.keys(W.units).length);
+  const head = me ? `<div class="counts" style="margin:10px 0 14px"><div class="count" style="border-color:var(--navy);color:var(--navy)">${bi('Rank', 'Hạng')}<b>#${B.indexOf(me) + 1} / ${B.length}</b></div><div class="count" style="border-color:#e09a00;color:#a86b00">${bi('% correct', '% đúng')}<b>${me.sc}%</b></div><div class="count" style="border-color:#2fa45a;color:#1f7a40">${bi('% done', '% đã làm')}<b>${me.done}%</b></div><div class="count" style="border-color:#f07a1a;color:#c25400">${bi('Day streak', 'Chuỗi ngày')}<b>${me.str}</b></div></div>` : '';
+  const table = `<div class="card scroll"><table class="lb"><thead><tr><th>#</th><th>${bi('Student', 'Học sinh')}</th>${ow.map(W => `<th>Week ${W.w}</th>`).join('')}<th>${bi('Correct', 'Đúng')}</th><th>XP</th><th>${bi('Streak', 'Chuỗi')}</th><th>${bi('Last seen', 'Lần cuối')}</th></tr></thead><tbody>${B.map((r, i) =>
+    `<tr class="${r.name === R.name ? 'mine' : ''}"><td><b>${i + 1}</b></td><td><span class="who">${mascot(SUBJ[[...r.name].reduce((a, c) => a + c.charCodeAt(0), 0) % 4].id, 34)}${esc(r.name)}</span></td>${ow.map(W => `<td>${weekPct(W, r.stats || {})}%</td>`).join('')}<td><b>${r.sc}%</b></td><td>${r.xp || 0}</td><td>${r.str} ${bi('days', 'ngày')}</td><td>${ago(r.last)}</td></tr>`).join('')}</tbody></table>
+   <p class="note">${bi('Ranked by “Correct” = questions answered correctly the first time, out of all the questions of the open units. “Week” = % of that week’s questions done.', 'Xếp hạng theo “Đúng” = số câu đúng ngay lần đầu trên tổng số câu của các unit đã mở. “Week” = % câu hỏi của tuần đã làm.')}</p></div>`;
+  const cat = CATS.map(C => `<div class="card scroll" style="margin-top:14px;border-top:6px solid #d62828"><h2 style="color:#d62828">CAT ${C.n} · ${C.weeks.map(w => 'Week ' + w).join(' + ')} <span class="note">(${ddmm(C.from)} – ${ddmm(C.to)})</span></h2>
+   <table class="lb"><thead><tr><th>${bi('Student', 'Học sinh')}</th>${SUBJ.map(s => `<th style="color:${s.col}">${s.name}</th>`).join('')}<th>${bi('Days logged in', 'Ngày vào học')}</th></tr></thead><tbody>${B.slice().sort((a, b) => a.name.localeCompare(b.name)).map(r => { const b = catBonus(C, r.days);
+     return `<tr class="${r.name === R.name ? 'mine' : ''}"><td><b>${esc(r.name)}</b></td>${r.cats[C.n - 1].map(m => `<td>${markPill(m.mark)}${m.mark != null ? `<span class="asub">${Math.round(m.avg)}% + ${m.bonus.toFixed(1)}${m.part ? ' · ' + bi('so far', 'tạm tính') : ''}</span>` : ''}</td>`).join('')}<td>${b.elapsed ? b.n + ' / ' + b.elapsed : bi('from ', 'từ ') + ddmm(C.from)}</td></tr>`; }).join('')}</tbody></table></div>`).join('');
+  shell(`<h2>${bi('Leaderboard', 'Bảng xếp hạng')}</h2>${head}${table}<h2 style="margin-top:18px">${bi('Coursework (CAT) marks', 'Điểm thường xuyên (CAT)')}</h2>${catNote()}${cat}
+   <p class="note"><span class="mark a">8–10</span> <span class="mark b">6.5–7.9</span> <span class="mark c">5–6.4</span> <span class="mark d">${bi('below 5', 'dưới 5')}</span></p>`);
 }
 
 /* ---------- my progress ---------- */
 function drawProg() {
   const cards = SUBJ.map(s => {
-    const rows = CW_PACKS[s.id].filter(pk => PACKS[pk]).map(pk => { const P = PACKS[pk], st = R.stats[pk] || {}, p = st.pct || 0;
+    const rows = WEEKS.filter(W => W.units[s.id] && wOpen(W)).map(W => { const pk = W.units[s.id], P = PACKS[pk], st = R.stats[pk] || {}, p = st.up || 0;
       const weak = (st.weak || []).map(id => { const x = (P.subs || []).find(y => y.id === id); return x ? (x.no ? x.no + ' ' : '') + tx(x) : ''; }).filter(Boolean);
-      return `<div class="topic"><b>${esc(tx(P.c6.label))} · ${esc(tx(P.c6.title))}</b><em>${p}%</em><div class="abar"><i style="width:${p}%;background:${s.col}"></i></div><span class="note">${bi('Correct', 'Đúng')}: ${st.sc || 0}% · ${bi('Accuracy (answered)', 'Chính xác (câu đã làm)')}: ${st.acc == null ? '—' : st.acc + '%'}${weak.length ? ' · <b style="color:#d9434b">' + bi('Needs work: ', 'Cần ôn: ') + esc(weak.join('; ')) + '</b>' : ''}</span> <button class="btn ghost" style="min-height:36px;padding:4px 12px" data-ap="${pk}">${bi('Open', 'Mở')}</button></div>`; }).join('');
-    const m = cwMark(R.stats, R.days, s.id);
-    return `<div class="card" style="border-top:6px solid ${s.col}"><div class="row">${mascot(s.id, 48)}<h3>${s.name}</h3><span style="margin-left:auto" title="${bi('Coursework mark so far', 'Điểm thường xuyên hiện tại')}">${markPill(m.started ? m.mark : null)}</span></div>${rows}</div>`; }).join('');
-  const b = cwBonus(R.days);
-  shell(`<h2>${bi('My progress', 'Tiến độ của tôi')}</h2>${cwNote()}<div class="counts" style="margin:10px 0 12px"><div class="count" style="border-color:var(--navy);color:var(--navy)">${bi('Days logged in', 'Ngày vào học')}<b>${b.elapsed ? b.n + '/' + b.elapsed : (R.days || []).length}</b></div><div class="count" style="border-color:#f07a1a;color:#c25400">${bi('Day streak', 'Chuỗi ngày')}<b>${streak(R.days)}</b></div><div class="count" style="border-color:#2fa45a;color:#1f7a40">${bi('Daily bonus', 'Điểm cộng')}<b>+${b.bonus.toFixed(1)}</b></div><div class="count" style="border-color:#e09a00;color:#a86b00">XP<b>${allXP()}</b></div></div><div class="acts">${cards}</div>`);
+      return `<div class="topic"><b>Week ${W.w} · ${esc(tx(P.c6.label))} · ${esc(tx(P.c6.title))}</b><em>${p}%</em><div class="abar"><i style="width:${p}%;background:${s.col}"></i></div><span class="note">${bi('Correct (1st try)', 'Đúng lần đầu')}: ${st.u || 0}%${weak.length ? ' · <b style="color:#d9434b">' + bi('Needs work: ', 'Cần ôn: ') + esc(weak.join('; ')) + '</b>' : ''}</span> <button class="btn ghost" style="min-height:36px;padding:4px 12px" data-au="${pk}">${bi('Open', 'Mở')}</button></div>`; }).join('');
+    const cm = CATS.map(C => `<span title="CAT ${C.n}">CAT ${C.n} ${markPill(catMark(C, R.stats, R.days, s.id).mark)}</span>`).join(' ');
+    return `<div class="card" style="border-top:6px solid ${s.col}"><div class="row">${mascot(s.id, 48)}<h3>${s.name}</h3><span style="margin-left:auto">${cm}</span></div>${rows || `<p class="note">${bi('No unit open yet.', 'Chưa có unit nào mở.')}</p>`}</div>`; }).join('');
+  const C = CATS.find(c => today() >= c.from && today() <= c.to) || CATS[0], b = catBonus(C, R.days);
+  shell(`<h2>${bi('My progress', 'Tiến độ của tôi')}</h2>${catNote()}<div class="counts" style="margin:10px 0 12px"><div class="count" style="border-color:var(--navy);color:var(--navy)">${bi('Days logged in', 'Ngày vào học')} (CAT ${C.n})<b>${b.elapsed ? b.n + '/' + b.elapsed : 0}</b></div><div class="count" style="border-color:#f07a1a;color:#c25400">${bi('Day streak', 'Chuỗi ngày')}<b>${streak(R.days)}</b></div><div class="count" style="border-color:#2fa45a;color:#1f7a40">${bi('Daily bonus', 'Điểm cộng')}<b>+${b.bonus.toFixed(1)}</b></div><div class="count" style="border-color:#e09a00;color:#a86b00">XP<b>${allXP()}</b></div></div><div class="acts">${cards}</div>`);
 }
 
 /* ---------- rewards ---------- */
 const ACHN = {vocab: ['Word Master', 'Bậc thầy từ vựng'], perfect: ['Perfect Score', 'Điểm tuyệt đối'], master: ['Chapter Master', 'Làm chủ chương'], analyst: ['Analyst', 'Nhà phân tích'], decision: ['Decision Maker', 'Người ra quyết định'], case: ['Case Solver', 'Giải tình huống']};
 function drawRew() {
   const ch = WEEKS.filter(W => (R.chest || {})['w' + W.w]);
-  const list = []; PACK_KEYS.forEach(pk => { const P = PACKS[pk], a = (R.subj[P.store] || {}).ach || {}; (P.ach || []).forEach(k => list.push({k, ok: !!a[k], n: (ACHN[k] || [k, k])[vi() ? 1 : 0], d: tx(P.c6.label) + ' · ' + tx(P.groupName || P.subject), c: SUBJ.find(s => CW_PACKS[s.id].includes(pk)).col})); });
-  shell(`<h2>${bi('Rewards', 'Phần thưởng')}</h2><div class="card" style="margin:10px 0 14px"><div class="reward">${CHEST}<div><h3>${bi('Week chests opened', 'Rương tuần đã mở')}: ${ch.length}</h3><p class="note">${ch.length ? ch.map(W => 'Week ' + W.w).join(', ') : bi('Finish every task in a week to open its chest.', 'Hoàn thành mọi nhiệm vụ trong tuần để mở rương.')}</p></div></div></div>
+  const list = []; WEEKS.forEach(W => SUBJ.forEach(s => { const pk = W.units[s.id]; if (!pk) return; const P = PACKS[pk], a = (R.subj[P.store] || {}).ach || {}; (P.ach || []).forEach(k => list.push({k, ok: !!a[k], n: (ACHN[k] || [k, k])[vi() ? 1 : 0], d: tx(P.c6.label) + ' · ' + s.name, c: s.col})); }));
+  shell(`<h2>${bi('Rewards', 'Phần thưởng')}</h2><div class="card" style="margin:10px 0 14px"><div class="reward">${CHEST}<div><h3>${bi('Week chests opened', 'Rương tuần đã mở')}: ${ch.length}</h3><p class="note">${ch.length ? ch.map(W => 'Week ' + W.w).join(', ') : bi('Finish every unit in a week to open its chest.', 'Hoàn thành mọi unit trong tuần để mở rương.')}</p></div></div></div>
   <h3 style="margin-bottom:8px">${bi('Badges', 'Huy hiệu')}</h3><div class="badges">${list.map(x => `<div class="badge${x.ok ? '' : ' off'}">${badgeSvg(x.c)}<b>${esc(x.n)}</b><p class="note">${esc(x.d)}</p></div>`).join('')}</div>`);
 }
 
 /* ---------- roadmap ---------- */
 function drawGuide() {
-  const rows = WEEKS.map((W, i) => `<tr${i === curWeekIdx() ? ' style="background:#fff4cc"' : ''}><td><b>Week ${W.w}</b><br><span class="note">${dmy(W.start)}</span><br><span class="note">${W.term}</span></td>${SUBJ.map(s => `<td>${plateTasks(W, s.id).map(t => `<button class="btn ghost" style="min-height:34px;padding:4px 10px;margin:2px 0;font-size:13px" data-ap="${t.pk}">${esc(tx(PACKS[t.pk].c6.label))}${t.mis ? ' · ' + bi('M', 'NV') + t.mis.join(',') : ''}</button>`).join('<br>')}</td>`).join('')}</tr>`).join('');
-  shell(`<h2>${bi('Roadmap to Midterm 3', 'Lộ trình đến giữa kỳ 3')}</h2><p class="note">${bi('All chapters must be finished before 04/01/2027 (Midterm 3).', 'Mọi chương phải hoàn thành trước 04/01/2027 (giữa kỳ 3).')}</p>${cwNote()}
+  const rows = WEEKS.map((W, i) => `<tr${i === curWeekIdx() ? ' style="background:#fff4cc"' : ''}><td><b>Week ${W.w}</b><br><span class="note">${bi('opens', 'mở')} ${dmy(W.open)}</span><br><span class="note">${W.term}</span></td>${SUBJ.map(s => { const pk = W.units[s.id]; return `<td>${pk && PACKS[pk] ? `<button class="btn ghost" style="min-height:34px;padding:4px 10px;margin:2px 0;font-size:13px" data-au="${pk}">${wOpen(W) ? '' : '🔒 '}${esc(tx(PACKS[pk].c6.label))}: ${esc(tx(PACKS[pk].c6.title))}</button>` : `<span class="note">${W.mid ? bi('Midterm revision – coming soon', 'Ôn giữa kỳ – sắp cập nhật') : ''}</span>`}</td>`; }).join('')}</tr>`).join('');
+  shell(`<h2>${bi('Roadmap to Midterm 3', 'Lộ trình đến giữa kỳ 3')}</h2><p class="note">${bi('Each week opens on its date. Midterm 3: Week 4 (from 04/01/2027).', 'Mỗi tuần mở đúng ngày. Giữa kỳ 3: Tuần 4 (từ 04/01/2027).')}</p>${catNote()}
   <div class="card scroll"><table><thead><tr><th>${bi('Week', 'Tuần')}</th>${SUBJ.map(s => `<th style="color:${s.col}">${s.name}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`);
 }
 
-/* ---------- on / off + events ---------- */
+/* ---------- on + events (the arena is the only interface) ---------- */
 function on(p) {
   page = p || page || 'home';
   const el = document.getElementById('arena'); el.hidden = false; document.body.classList.add('arena-on');
   if (location.hash !== '#arena') history.replaceState(null, '', '#arena');
   markDay(); draw();
 }
-function off() { document.getElementById('arena').hidden = true; document.body.classList.remove('arena-on'); }
+function off() {}
 const isOn = () => document.body.classList.contains('arena-on');
+function afterAnswer() {
+  if (page === 'br') { const b = UNITS[curPk].branches[curB], t = brStat(b), q = $a('#qbar'); if (q) q.innerHTML = qbarHtml(t); if (t.done && !(TMP.brDone || {})[curPk + curB]) { (TMP.brDone ||= {})[curPk + curB] = 1; toast(bi('Branch ' + b.no + ' complete!', 'Hoàn thành nhánh ' + b.no + '!')); R.stats[curPk] = subjStats(); save(); } }
+}
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-arena],[data-an],[data-as],[data-aw],[data-aw2],[data-ap],[data-al]'); if (!b) return;
+  const b = e.target.closest('[data-arena],[data-an],[data-as],[data-aw],[data-aw2],[data-au],[data-ab],[data-am],[data-amt],[data-al],[data-aout]'); if (!b) return;
   if (b.dataset.arena !== undefined) { e.preventDefault(); e.stopPropagation(); on('home'); return; }
   if (!b.closest('#arena')) return;
+  e.preventDefault();
   if (b.dataset.an) { page = b.dataset.an; draw(); }
   else if (b.dataset.as) subjChooser(b.dataset.as);
-  else if (b.dataset.aw) { selW = +b.dataset.aw; drawHome(); }
+  else if (b.dataset.aw) { const i = +b.dataset.aw; selW = i; if (!wOpen(WEEKS[i])) toast(bi('Week ' + WEEKS[i].w + ' opens on ' + dmy(WEEKS[i].open) + '.', 'Tuần ' + WEEKS[i].w + ' mở vào ' + dmy(WEEKS[i].open) + '.')); drawHome(); }
   else if (b.dataset.aw2) { selW = +b.dataset.aw2; drawChal(); }
-  else if (b.dataset.ap) enter(b.dataset.ap);
-  else if (b.dataset.al) { R.lang = b.dataset.al; save(); render(); draw(); }
+  else if (b.dataset.au) openUnit(b.dataset.au);
+  else if (b.dataset.ab) { curB = +b.dataset.ab; page = 'br'; draw(); }
+  else if (b.dataset.am) { const U = UNITS[curPk]; if (!(unitBrDone(curPk) || isTest())) { toast(bi('Finish all the theory quizzes first.', 'Hãy làm xong các quiz lý thuyết trước.')); return; } mockMode = b.dataset.am; page = 'mock'; draw(); }
+  else if (b.dataset.amt === 'start') { S.mock = Object.assign(S.mock || {}, {run: {end: Date.now() + 25 * 60000}, rev: null}); save(); drawMock(); }
+  else if (b.dataset.al) { R.lang = b.dataset.al; save(); draw(true); }
+  else if (b.dataset.aout !== undefined) { gasPush(); R.name = ''; drawLogin(); }
 }, true);
-/* keep the arena in sync with the app */
+document.addEventListener('submit', e => { if (e.target.id === 'tform') { e.preventDefault(); const f = e.target, U = UNITS[curPk]; const blank = U.mock.filter(id => QBY[id] && !f.querySelector(`[name="tq-${id}"]:checked`) && !(f.querySelector(`input.tin[name="tq-${id}"]`) || {}).value).length; if (blank && !confirmBlank(blank)) return; submitTest(); } }, true);
+function confirmBlank(n) { const k = 'blank' + n; if (TMP[k]) { TMP[k] = 0; return true; } TMP[k] = 1; toast(bi(n + ' question(s) not answered – press Submit again to finish.', 'Còn ' + n + ' câu chưa làm – bấm Nộp bài lần nữa để nộp.')); return false; }
+/* answers inside the arena update the card in place */
+const _refreshCard = refreshCard;
+refreshCard = function (key) {
+  if (!isOn()) return _refreshCard(key);
+  const id = key.includes(':') ? key.split(':')[1] : key, ctx = key.includes(':') ? key.split(':')[0] : '', el = document.getElementById('q-' + key.replace(':', '-'));
+  if (el && QBY[id]) el.outerHTML = qCard(QBY[id], ctx);
+  checkMissions(); save(); afterAnswer();
+};
+/* the old city / chapter screens are retired: every route leads to the arena */
 const _render = render;
-render = function () { _render.apply(this, arguments); if (isOn()) draw(); };
+render = function () { if (isOn()) { draw(true); return; } _render.apply(this, arguments); };
+rerenderKeep = function () { if (isOn()) draw(true); };
+go = function () { on(page === 'login' ? 'home' : page); };
 const _nameModal = nameModal;
-nameModal = function (then) { if (isOn() && GAS) { R.name = ''; drawLogin(); return; } return _nameModal(then); };
+nameModal = function (then) { if (GAS) { R.name = ''; document.getElementById('arena').hidden = false; document.body.classList.add('arena-on'); drawLogin(); return; } return _nameModal(then); };
 const _gasSwitch = gasSwitch;
-gasSwitch = async function (name, then) { const r = await _gasSwitch(name, then); markDay(); if (isOn()) draw(); return r; };
-window.ARENA = {on, off, draw};
-/* start on the arena unless the link points into a chapter */
-const h = location.hash.slice(1);
-if (!h || h === 'arena' || h === 'city') on('home');
+gasSwitch = async function (name, then) { const r = await _gasSwitch(name, then); markDay(); if (isOn()) { if (curPk) useUnit(curPk); draw(); } return r; };
+window.ARENA = {on, off, draw, q: id => QBY[id], R: () => R, S: () => S};
+on('home');
 })();
 
 /* ===== ARENA END ===== */
