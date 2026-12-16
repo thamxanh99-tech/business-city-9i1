@@ -338,7 +338,11 @@ function subjStats() {
   const tt = totals();
   const gq = BC.Q.filter(q => q.type !== 'struct'), sc = gq.length ? Math.round(gq.reduce((x, q) => x + ((S.h[q.id] && S.h[q.id].f) || 0), 0) / gq.length * 100) : 0;
   const U = window.UNITS && window.UNITS[BC.P.key]; let u = null, up = null;
-  if (U) { const uq = U.branches.flatMap(b => b.q).concat(U.mock).map(id => QALL[id]).filter(q => q && q.type !== 'struct'); u = uq.length ? Math.round(uq.reduce((x, q) => x + ((S.h[q.id] && S.h[q.id].f) || 0), 0) / uq.length * 100) : 0; up = uq.length ? Math.round(uq.filter(q => S.h[q.id] && S.h[q.id].f !== null && S.h[q.id].f !== undefined).length / uq.length * 100) : 0; }
+  if (U) { const uq = U.branches.flatMap(b => b.q).concat(U.mock).map(id => QALL[id]).filter(q => q && q.type !== 'struct');
+    /* the ESL unit test counts too: each reading/listening mark = one question */
+    const uto = U.utOf || 0, utd = uto && S.utest && S.utest.done, uts = utd ? (S.utest.sc || 0) : 0, n = uq.length + uto;
+    u = n ? Math.round((uq.reduce((x, q) => x + ((S.h[q.id] && S.h[q.id].f) || 0), 0) + uts) / n * 100) : 0;
+    up = n ? Math.round((uq.filter(q => S.h[q.id] && S.h[q.id].f !== null && S.h[q.id].f !== undefined).length + (utd ? uto : 0)) / n * 100) : 0; }
   return {pct: pct(), missions: mdoneN(), of: MIS.length, boss: S.boss ? S.boss.score : null, acc: tt.first === null ? null : Math.round(tt.first * 100), sc, weak: weakList().slice(0, 3).map(s => s.id), upd: S.upd || Date.now(), u, up, ut: S.utest && S.utest.done ? Math.round(S.utest.sc / S.utest.of * 100) : null};
 }
 function boardRow() {
@@ -1522,7 +1526,7 @@ function drawLogin() {
 
 /* ---------- home ---------- */
 function catNote() {
-  return `<div class="cwbox"><b class="r">${bi('Coursework (CAT) marks: every 2 weeks = 1 mark out of 10 for each subject.', 'Điểm thường xuyên (CAT): mỗi 2 tuần = 1 cột điểm (thang 10) cho mỗi môn.')}</b> ${bi('<b>CAT 1</b> = Week 2 · <b>CAT 2</b> = average of Weeks 3 and 4. Mark = % of the unit’s questions you got right the first time (theory quizzes + mock test; questions not done count as wrong) <b>+ up to 1 point (10%) for logging in every day</b> in that period.', '<b>CAT 1</b> = Tuần 2 · <b>CAT 2</b> = trung bình Tuần 3 và Tuần 4. Điểm = % câu đúng ngay lần đầu trên tổng số câu của unit (quiz lý thuyết + mock test; câu chưa làm tính là sai) <b>+ tối đa 1 điểm (10%) nếu em vào học mỗi ngày</b> trong giai đoạn đó.')}</div>`;
+  return `<div class="cwbox"><b class="r">${bi('Coursework (CAT) marks: every 2 weeks = 1 mark out of 10 for each subject.', 'Điểm thường xuyên (CAT): mỗi 2 tuần = 1 cột điểm (thang 10) cho mỗi môn.')}</b> ${bi('<b>CAT 1</b> = Week 2 · <b>CAT 2</b> = average of Weeks 3 and 4. Mark = % of the unit’s questions you got right the first time (theory quizzes + mock test + ESL unit test reading/listening; questions not done count as wrong) <b>+ up to 1 point (10%) for logging in every day</b> in that period.', '<b>CAT 1</b> = Tuần 2 · <b>CAT 2</b> = trung bình Tuần 3 và Tuần 4. Điểm = % câu đúng ngay lần đầu trên tổng số câu của unit (quiz lý thuyết + mock test + phần Đọc/Nghe của unit test tiếng Anh; câu chưa làm tính là sai) <b>+ tối đa 1 điểm (10%) nếu em vào học mỗi ngày</b> trong giai đoạn đó.')}</div>`;
 }
 function weekRange(W) { return dmy(W.start) + ' – ' + dmy(dstr(dnum(W.start) + 6)); }
 function drawHome() {
@@ -1682,7 +1686,7 @@ const UTEST = {
 function utCard(pk) {
   const T = UTEST[pk]; if (!T) return '';
   const r = S.utest || {};
-  return `<h3 style="margin:18px 0 8px">${bi('3 · Unit test (Cambridge Teacher’s Resource)', '3 · Unit test (đề Cambridge Teacher’s Resource)')}</h3><div class="card" style="border-top:6px solid #e0484f"><p>${bi('Reading + listening are marked here; writing and speaking are sent to your teacher.', 'Đọc + nghe được chấm ngay; viết và nói gửi cho cô chấm.')}</p><div class="row"><button class="btn" data-aut="1">${r.done ? bi('See my result', 'Xem kết quả') : bi('Start the unit test', 'Làm unit test')}</button>${r.done ? `<span class="note">${bi('Reading + listening', 'Đọc + nghe')}: <b>${r.sc}/${r.of}</b></span>` : ''}</div></div>`;
+  return `<h3 style="margin:18px 0 8px">${bi('3 · Unit test (Cambridge Teacher’s Resource)', '3 · Unit test (đề Cambridge Teacher’s Resource)')}</h3><div class="card" style="border-top:6px solid #e0484f"><p>${bi('Reading + listening are marked here and count towards your CAT mark; writing and speaking are marked by your teacher.', 'Đọc + nghe được chấm ngay và tính vào điểm TX; viết và nói do cô chấm.')}</p><div class="row"><button class="btn" data-aut="1">${r.done ? bi('See my result', 'Xem kết quả') : bi('Start the unit test', 'Làm unit test')}</button>${r.done ? `<span class="note">${bi('Reading + listening', 'Đọc + nghe')}: <b>${r.sc}/${r.of}</b></span>` : ''}</div></div>`;
 }
 function drawUtest(keep) {
   const pk = curPk, T = UTEST[pk]; if (!T) { page = 'unit'; return drawUnit(); }
@@ -1717,7 +1721,7 @@ function submitUtest() {
   const T = UTEST[curPk], f = $a('#utform'); if (!T || !f) return;
   const a = {}; new FormData(f).forEach((v, k) => { a[k.replace(/^ut-/, '')] = String(v).trim(); });
   const r = S.utest = {a, done: Date.now(), self: {}};
-  Object.assign(r, utScore(T, r)); save(); toast(bi('Unit test submitted', 'Đã nộp unit test')); scrollTo(0, 0); drawUtest();
+  Object.assign(r, utScore(T, r)); save(); R.stats[curPk] = subjStats(); save(); toast(bi('Unit test submitted', 'Đã nộp unit test')); scrollTo(0, 0); drawUtest();
 }
 document.addEventListener('submit', e => { if (e.target.id === 'utform') { e.preventDefault(); submitUtest(); } }, true);
 document.addEventListener('change', e => { const id = e.target.dataset && e.target.dataset.utself; if (!id || !S.utest) return; (S.utest.self ||= {})[id] = e.target.checked; Object.assign(S.utest, utScore(UTEST[curPk], S.utest)); save(); const h = $a('.result h3'); if (h) h.textContent = bi('Reading + listening', 'Đọc + nghe') + ': ' + S.utest.sc + '/' + S.utest.of; });
