@@ -103,7 +103,7 @@ const T = {
 
 /* ================= state ================= */
 const fresh = () => ({v:1, name:'', lang:'en', xp:0, coins:0, ans:{}, h:{}, read:{}, fl:{}, vm:{}, md:{}, boss:null, mr:null, own:[], ach:{}, upd:0, hints:0});
-const freshR = () => ({v:2, name:'', lang:'en', cur:'business', subj:{}, stats:{}, upd:0});
+const freshR = () => ({v:2, name:'', lang:'en', cur:'business', subj:{}, stats:{}, upd:0, days:[], chest:{}});
 let R = freshR();
 try {
   const raw = localStorage.getItem(KEY);
@@ -336,7 +336,8 @@ const isCase = q => q.game === 'ceo' || (q.act && BC.acts[q.act]?.title);
 function weakList() { const ss = subStats(); return BC.subs.filter(s => ss[s.id].acc !== null && ss[s.id].acc < .7).sort((a, b) => ss[a.id].acc - ss[b.id].acc); }
 function subjStats() {
   const tt = totals();
-  return {pct: pct(), missions: mdoneN(), of: MIS.length, boss: S.boss ? S.boss.score : null, acc: tt.first === null ? null : Math.round(tt.first * 100), weak: weakList().slice(0, 3).map(s => s.id), upd: S.upd || Date.now()};
+  const gq = BC.Q.filter(q => q.type !== 'struct'), sc = gq.length ? Math.round(gq.reduce((x, q) => x + ((S.h[q.id] && S.h[q.id].f) || 0), 0) / gq.length * 100) : 0;
+  return {pct: pct(), missions: mdoneN(), of: MIS.length, boss: S.boss ? S.boss.score : null, acc: tt.first === null ? null : Math.round(tt.first * 100), sc, weak: weakList().slice(0, 3).map(s => s.id), upd: S.upd || Date.now()};
 }
 function boardRow() {
   R.stats[BC.P.key] = subjStats();
@@ -1306,4 +1307,306 @@ if (GAS) {
   gcall('getStudents').then(list => { gas.roster = list || []; if (!R.name || !gas.roster.includes(R.name)) { R.name = ''; nameModal(); } else gasSwitch(R.name); }).catch(() => { gas.status = 'err'; });
   window.addEventListener('beforeunload', () => { if (Object.keys(gas.pend).length) gasPush(); });
 } else initCloud();
+/* ===== ARENA START ===== */
+/* ===== 9I1 IGCSE Learning Arena – weekly home screen (layout and art adapted from the 10I1 Learning Arena) =====
+   Loaded after app.js; uses its globals (R, PACKS, activate, go, render, save, gcall, GAS, gas …).
+   Weeks: Week 2 Term 3 (21/12) · Week 3 Term 3 (28/12) · Week 4 Term 3 = Midterm 3 (04/01).
+   Coursework mark (CAT, thang 10) = average "% correct" of Weeks 2–3 for each subject + up to 1 point (10%) for logging in every day. */
+(function () {
+const ICON = {
+  flame:'<svg viewBox="0 0 24 24"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z" fill="#ff8a1f"/><path d="M12 12c1 2 3 3 3 5a3 3 0 0 1-6 0c0-1 1-2 1.5-2.5.2 1 .8 1.5 1.5 1.5 0-1.5-.5-2.5 0-4z" fill="#ffd34d"/></svg>',
+  star:'<svg viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z" fill="#ffc928" stroke="#e09a00" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+  gem:'<svg viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z" fill="#4fc3f7" stroke="#1e88c7" stroke-width="1.2" stroke-linejoin="round"/><path d="M2 9h20M9 3l3 18 3-18" stroke="#1e88c7" stroke-width="1" fill="none"/></svg>',
+  home:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z" fill="#e85a4f" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>',
+  cal:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3" fill="#fff"/><rect x="3" y="5" width="18" height="5" rx="2" fill="#e85a4f"/><path d="M7 14l2 2 4-4M14 16h4" stroke="#2fa45a" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+  trophy:'<svg viewBox="0 0 24 24"><path d="M7 3h10v5a5 5 0 0 1-10 0z" fill="#ffc928"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4" stroke="#ffc928" stroke-width="2" fill="none"/><rect x="10" y="13" width="4" height="4" fill="#e09a00"/><rect x="7" y="17" width="10" height="4" rx="1" fill="#a86b00"/></svg>',
+  chart:'<svg viewBox="0 0 24 24"><rect x="3" y="13" width="4" height="8" rx="1" fill="#ffc928"/><rect x="10" y="8" width="4" height="13" rx="1" fill="#4fc3f7"/><rect x="17" y="3" width="4" height="18" rx="1" fill="#5fcf6c"/></svg>',
+  gift:'<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="2" fill="#e85a4f"/><rect x="2" y="7" width="20" height="4" rx="1" fill="#ff7b6e"/><path d="M12 7v14" stroke="#ffc928" stroke-width="3"/><path d="M12 7c-2-4-6-3-5 0zM12 7c2-4 6-3 5 0z" fill="#ffc928"/></svg>',
+  book:'<svg viewBox="0 0 24 24"><path d="M2 5c4-1 7 0 10 2v13c-3-2-6-3-10-2z" fill="#fff"/><path d="M22 5c-4-1-7 0-10 2v13c3-2 6-3 10-2z" fill="#ffe7b0"/><path d="M5 9h4M5 12h4M15 9h4M15 12h4" stroke="#c98a2b" stroke-width="1.2"/></svg>',
+  lock:'<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2" fill="#fff"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="#fff" stroke-width="2.5" fill="none"/><circle cx="12" cy="15" r="1.6" fill="#7d8096"/></svg>',
+  check:'<svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  play:'<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="#fff"/></svg>'
+};
+function fluffPath(cx, cy, r, n, amp){
+  let d = '';
+  for (let i = 0; i <= n; i++) {
+    const a = i / n * Math.PI * 2, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+    if (!i) { d += 'M' + x.toFixed(1) + ' ' + y.toFixed(1); continue; }
+    const m = (i - 0.5) / n * Math.PI * 2;
+    d += ' Q' + (cx + Math.cos(m) * (r + amp)).toFixed(1) + ' ' + (cy + Math.sin(m) * (r + amp)).toFixed(1) + ' ' + x.toFixed(1) + ' ' + y.toFixed(1);
+  }
+  return d + 'Z';
+}
+const BODY = fluffPath(60, 70, 38, 18, 6), CAP = fluffPath(60, 46, 22, 10, 4);
+function mascot(s, sz){
+  const acc = {
+    math: '<path d="M38 36 L64 -4 L84 36Z" fill="#2f4fae"/><path d="M44 34 Q61 40 80 34" stroke="#ffc928" stroke-width="4" fill="none"/><path d="M62 12l2 4 4 .5-3 3 .8 4-3.8-2-3.8 2 .8-4-3-3 4-.5z" fill="#ffc928"/><g transform="translate(84 70) rotate(12)"><rect width="22" height="28" rx="4" fill="#2f6fde" stroke="#173f99" stroke-width="2"/><rect x="4" y="4" width="14" height="6" rx="1" fill="#c9f2d4"/><g fill="#fff"><rect x="4" y="13" width="4" height="4" rx="1"/><rect x="10" y="13" width="4" height="4" rx="1"/><rect x="4" y="19" width="4" height="4" rx="1"/><rect x="10" y="19" width="4" height="4" rx="1"/><rect x="16" y="13" width="3" height="10" rx="1"/></g></g>',
+    sci: '<rect x="30" y="40" width="60" height="7" rx="3" fill="#6b4a2f"/><circle cx="47" cy="44" r="10" fill="#bfe9ff" stroke="#a87a3c" stroke-width="4"/><circle cx="73" cy="44" r="10" fill="#bfe9ff" stroke="#a87a3c" stroke-width="4"/><circle cx="44" cy="41" r="3" fill="#fff"/><circle cx="70" cy="41" r="3" fill="#fff"/><g transform="translate(88 64)"><path d="M6 0h10v10l9 18a4 4 0 0 1-4 6H1a4 4 0 0 1-4-6l9-18z" fill="#fff" stroke="#8a4fd8" stroke-width="2.5"/><path d="M-1 24h22l2 4a3 3 0 0 1-3 4H0a3 3 0 0 1-3-4z" fill="#b57bff"/><circle cx="12" cy="20" r="2" fill="#d6b4ff"/></g>',
+    eng: '<path d="M26 66 Q26 22 60 22 Q94 22 94 66" stroke="#3a3f5c" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="18" y="58" width="16" height="24" rx="8" fill="#5a6fd6" stroke="#3a3f5c" stroke-width="3"/><rect x="86" y="58" width="16" height="24" rx="8" fill="#5a6fd6" stroke="#3a3f5c" stroke-width="3"/><g transform="translate(86 6)"><path d="M0 8a10 10 0 0 1 10-10h14a10 10 0 0 1 10 10v4a10 10 0 0 1-10 10H12l-8 6 2-6a10 10 0 0 1-6-8z" fill="#7b8cff"/><circle cx="10" cy="10" r="2.4" fill="#fff"/><circle cx="17" cy="10" r="2.4" fill="#fff"/><circle cx="24" cy="10" r="2.4" fill="#fff"/></g>',
+    bus: '<path d="M54 92 L60 86 L66 92 L60 110Z" fill="#d9434b"/><g transform="translate(-6 78)"><rect width="28" height="20" rx="3" fill="#8a5a2b" stroke="#5e3a17" stroke-width="2"/><path d="M9 0v-4h10v4" stroke="#5e3a17" stroke-width="3" fill="none"/><rect x="12" y="8" width="4" height="4" fill="#ffc928"/></g>'
+  }[s] || '';
+  const eyes = s === 'bus'
+    ? '<circle cx="48" cy="66" r="3.4" fill="#2b2420"/><circle cx="72" cy="66" r="3.4" fill="#2b2420"/><circle cx="48" cy="66" r="10" fill="none" stroke="#3a2a20" stroke-width="3"/><circle cx="72" cy="66" r="10" fill="none" stroke="#3a2a20" stroke-width="3"/><path d="M58 66h4" stroke="#3a2a20" stroke-width="3"/>'
+    : '<path d="M42 67 Q48 60 54 67M66 67 Q72 60 78 67" stroke="#2b2420" stroke-width="3.4" fill="none" stroke-linecap="round"/>';
+  return `<svg viewBox="-10 -10 140 130" width="${sz}" height="${sz}" aria-hidden="true"><ellipse cx="60" cy="112" rx="30" ry="5" fill="#0002"/><g class="float"><circle cx="32" cy="38" r="9" fill="#e9b47e"/><circle cx="88" cy="38" r="9" fill="#e9b47e"/><circle cx="32" cy="38" r="4.5" fill="#f7c4bd"/><circle cx="88" cy="38" r="4.5" fill="#f7c4bd"/><path d="${BODY}" fill="#fffaf3" stroke="#eadbc8" stroke-width="2"/><path d="${CAP}" fill="#eab47c"/>${eyes}<ellipse cx="40" cy="78" rx="6" ry="4" fill="#f7a6a0" opacity=".75"/><ellipse cx="80" cy="78" rx="6" ry="4" fill="#f7a6a0" opacity=".75"/><path d="M54 78 q3 4 6 0 q3 4 6 0" stroke="#2b2420" stroke-width="2.4" fill="none" stroke-linecap="round"/><ellipse cx="30" cy="88" rx="8" ry="6" fill="#fffaf3" stroke="#eadbc8" stroke-width="2"/><ellipse cx="90" cy="88" rx="8" ry="6" fill="#fffaf3" stroke="#eadbc8" stroke-width="2"/>${acc}</g></svg>`;
+}
+const nest = (s, x, y, w) => mascot(s, w).replace('<svg ', `<svg x="${x}" y="${y}" `);
+const tree = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M0 0 C-6 -40 10 -70 -4 -110" stroke="#7a4b2a" stroke-width="16" fill="none" stroke-linecap="round"/><path d="M-4 -80 C20 -100 40 -100 60 -120M-2 -60 C-30 -80 -50 -80 -70 -100" stroke="#7a4b2a" stroke-width="8" fill="none" stroke-linecap="round"/><g fill="#f8b9d4"><circle cx="-10" cy="-130" r="40"/><circle cx="40" cy="-130" r="34"/><circle cx="-60" cy="-110" r="30"/><circle cx="60" cy="-100" r="26"/><circle cx="10" cy="-160" r="30"/></g><g fill="#fcd6e6"><circle cx="-20" cy="-145" r="18"/><circle cx="35" cy="-145" r="14"/><circle cx="-55" cy="-120" r="12"/></g></g>`;
+const island = (x, y, col, s) => `<g transform="translate(${x} ${y})"><path d="M-130 0 Q-110 90 -30 130 Q0 150 30 130 Q110 90 130 0Z" fill="#b5aca2"/><path d="M0 0 L130 0 Q110 90 30 130 Q0 150 0 140Z" fill="#9a9189"/><path d="M-60 40 L-40 90 M30 30 L50 100 M-10 60 L0 120" stroke="#8a8178" stroke-width="3"/><ellipse cx="0" cy="0" rx="132" ry="34" fill="#d9d3c8"/><ellipse cx="0" cy="-4" rx="120" ry="28" fill="#89c96b"/><ellipse cx="0" cy="-6" rx="70" ry="16" fill="${col}" opacity=".55" class="glow"/>${nest(s, -78, -158, 156)}</g>`;
+const SCENE = `<svg viewBox="0 0 1200 640" role="img" aria-label="Learning arena with four floating islands: Maths, Science, ESL and Business">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ec8f2"/><stop offset=".6" stop-color="#d7f0ff"/><stop offset="1" stop-color="#f3fbff"/></linearGradient>
+<radialGradient id="cry" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff6c4"/><stop offset="1" stop-color="#fff6c4" stop-opacity="0"/></radialGradient>
+<linearGradient id="fall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8f8ff"/><stop offset="1" stop-color="#9fdcf5"/></linearGradient></defs>
+<rect width="1200" height="640" fill="url(#sky)"/>
+<g fill="#fff" opacity=".9"><ellipse cx="180" cy="90" rx="70" ry="22"/><ellipse cx="215" cy="74" rx="40" ry="22"/><ellipse cx="980" cy="70" rx="80" ry="22"/><ellipse cx="1020" cy="54" rx="44" ry="22"/></g>
+<path d="M0 300 L120 170 L210 250 L330 120 L450 260 L560 190 L640 250 L760 130 L880 240 L1000 150 L1120 230 L1200 180 V420 H0Z" fill="#a9c3e3"/>
+<path d="M330 120 L360 160 L345 158 L330 175 L312 158 L300 160Z M760 130 L790 170 L772 168 L760 182 L746 168 L732 170Z M1000 150 L1026 185 L1012 183 L1000 196 L988 183 L976 185Z M120 170 L144 200 L130 198 L120 210 L110 198 L98 200Z" fill="#fff"/>
+<path d="M0 360 Q200 280 400 330 T800 320 T1200 330 V640 H0Z" fill="#8fcf7a"/>
+<g transform="translate(600 40)"><rect x="-70" y="60" width="140" height="80" fill="#f4efe6"/><rect x="-100" y="30" width="34" height="110" fill="#ece5d9"/><rect x="66" y="30" width="34" height="110" fill="#ece5d9"/><rect x="-22" y="0" width="44" height="140" fill="#f7f3eb"/><path d="M-104 30 L-83 -14 L-62 30Z M62 30 L83 -14 L104 30Z" fill="#5d7fd8"/><path d="M-26 0 L0 -50 L26 0Z" fill="#e85a7a"/><path d="M0 -50 V-70 L16 -64 L0 -58" fill="#e85a4f" stroke="#7a4b2a" stroke-width="2"/><rect x="-10" y="100" width="20" height="40" rx="10" fill="#8a6a4a"/><g fill="#7ab8e8"><rect x="-90" y="60" width="12" height="16" rx="6"/><rect x="78" y="60" width="12" height="16" rx="6"/><rect x="-6" y="30" width="12" height="16" rx="6"/></g></g>
+<rect x="250" y="250" width="26" height="160" fill="url(#fall)" opacity=".9"/><rect x="930" y="250" width="22" height="150" fill="url(#fall)" opacity=".9"/>
+<path d="M440 640 L500 420 L700 420 L760 640Z" fill="#e8e0d2"/><g stroke="#cfc4b2" stroke-width="3"><path d="M490 460 H710 M478 500 H722 M466 540 H734 M454 580 H746 M446 620 H754"/></g>
+<ellipse cx="600" cy="420" rx="110" ry="28" fill="#d8cfbf"/><ellipse cx="600" cy="414" rx="90" ry="20" fill="#f1d27a"/>
+<circle cx="600" cy="330" r="110" fill="url(#cry)" class="glow"/>
+<path d="M600 250 L640 320 L600 410 L560 320Z" fill="#9a6cff"/><path d="M600 250 L640 320 L600 330Z" fill="#c7a8ff"/><path d="M600 250 L560 320 L600 330Z" fill="#7d4fe6"/>
+<g transform="translate(600 210)"><path d="M-60 0 Q-30 -20 0 0 Q30 -20 60 0 L60 30 Q30 12 0 30 Q-30 12 -60 30Z" fill="#fff5d6" stroke="#e0a82e" stroke-width="3"/><path d="M0 0 V30" stroke="#e0a82e" stroke-width="3"/></g>
+${island(300, 240, '#2f6fde', 'math')}${island(900, 240, '#8a4fd8', 'sci')}${island(290, 470, '#e0484f', 'eng')}${island(910, 470, '#2fa45a', 'bus')}
+${tree(80, 620, 1.1)}${tree(1130, 640, 1.2)}
+<g fill="#f8b9d4"><ellipse class="petal" cx="900" cy="20" rx="5" ry="3"/><ellipse class="petal" cx="500" cy="-20" rx="5" ry="3" style="animation-delay:-3s"/><ellipse class="petal" cx="1150" cy="40" rx="5" ry="3" style="animation-delay:-6s"/><ellipse class="petal" cx="300" cy="-10" rx="5" ry="3" style="animation-delay:-4.5s"/></g>
+<g><circle cx="200" cy="625" r="10" fill="#9b8cf0"/><circle cx="215" cy="618" r="9" fill="#b6a9ff"/><circle cx="1000" cy="628" r="10" fill="#f78fb3"/><circle cx="1016" cy="620" r="8" fill="#ffd0e0"/><circle cx="380" cy="630" r="8" fill="#ffd34d"/><circle cx="820" cy="630" r="8" fill="#ffd34d"/></g>
+</svg>`;
+const PLATES = {math:[25, 46], sci:[75, 46], eng:[24, 82], bus:[76, 82]};
+const CHEST = '<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="90" rx="38" ry="6" fill="#0002"/><path d="M14 44 Q14 18 50 18 Q86 18 86 44Z" fill="#8a4fd8" stroke="#5a2ea0" stroke-width="3"/><rect x="14" y="44" width="72" height="40" rx="4" fill="#9b5fe6" stroke="#5a2ea0" stroke-width="3"/><rect x="10" y="40" width="80" height="10" rx="3" fill="#f5c443" stroke="#b07a10" stroke-width="2"/><rect x="42" y="44" width="16" height="18" rx="3" fill="#f5c443" stroke="#b07a10" stroke-width="2"/><path d="M26 22v62M74 22v62" stroke="#f5c443" stroke-width="5"/><circle cx="50" cy="54" r="3" fill="#7a4b00"/></svg>';
+const badgeSvg = c => `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M30 4l7 6 9-1 2 9 8 5-4 8 4 8-8 5-2 9-9-1-7 6-7-6-9 1-2-9-8-5 4-8-4-8 8-5 2-9 9 1z" fill="${c}"/><circle cx="30" cy="30" r="13" fill="#fff8"/><path d="M30 21l3 6 6 .8-4.4 4.2 1 6-5.6-3-5.6 3 1-6-4.4-4.2 6-.8z" fill="#fff"/></svg>`;
+
+/* ---------- plan ---------- */
+const CLASS = '9I1';
+const SUBJ = [
+  {id: 'math', name: 'Maths', vi: 'Toán', code: '0580', col: '#2f6fde', group: 'math'},
+  {id: 'sci', name: 'Science', vi: 'Khoa học', code: '0654', col: '#8a4fd8', group: 'science'},
+  {id: 'eng', name: 'ESL', vi: 'Tiếng Anh', code: '0510', col: '#e0484f', group: 'english'},
+  {id: 'bus', name: 'Business', vi: 'Kinh doanh', code: '0450', col: '#2fa45a', group: 'business'}
+];
+/* task: {pk, mis: mission numbers counted for this week (null = whole chapter)} */
+const WEEKS = [
+  {w: 2, start: '2026-12-21', term: 'Week 2 · Term 3', cw: true, tasks: {math: [{pk: 'math'}], sci: [{pk: 'science'}], eng: [{pk: 'english9', mis: [1, 2, 3]}], bus: [{pk: 'business'}]}},
+  {w: 3, start: '2026-12-28', term: 'Week 3 · Term 3', cw: true, tasks: {math: [{pk: 'math9'}], sci: [{pk: 'science2'}], eng: [{pk: 'english9', mis: [4, 5]}], bus: [{pk: 'business7'}]}},
+  {w: 4, start: '2027-01-04', term: 'Week 4 · Term 3 · Midterm 3', mid: true, tasks: {math: [{pk: 'math', mis: [5]}, {pk: 'math9', mis: [5]}], sci: [{pk: 'science', mis: [5]}, {pk: 'science2', mis: [5]}], eng: [{pk: 'english9', mis: [5]}], bus: [{pk: 'business', mis: [5]}, {pk: 'business7', mis: [5]}]}}
+];
+const CW_FROM = '2026-12-21', CW_TO = '2027-01-03', CW_DAYS = 14;
+const CW_PACKS = {math: ['math', 'math9'], sci: ['science', 'science2'], eng: ['english9'], bus: ['business', 'business7']};
+const DAY = 86400000;
+const today = () => new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Ho_Chi_Minh'}).format(new Date());
+const dnum = s => Math.round(new Date(s + 'T00:00:00Z').getTime() / DAY);
+const ddmm = s => s.slice(8, 10) + '-' + s.slice(5, 7);
+const dmy = s => s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4);
+const vi = () => L() === 'vi';
+const bi = (en, v) => vi() ? v : en;
+const $a = s => document.querySelector('#arena ' + s);
+const curWeekIdx = () => { const t = today(); let k = 0; WEEKS.forEach((W, i) => { if (t >= W.start) k = i; }); return k; };
+let selW = curWeekIdx(), page = 'home', boardCache = null;
+
+/* ---------- data helpers ---------- */
+const store = pk => R.subj[PACKS[pk].store] || {};
+const statOf = (st, pk) => (st || {})[pk] || {};
+function taskPct(t, st, subjS) {
+  const P = PACKS[t.pk]; if (!P) return 0;
+  if (!t.mis) return statOf(st, t.pk).pct || 0;
+  const md = ((subjS || R.subj)[P.store] || {}).md || {};
+  return Math.round(t.mis.filter(n => md[n]).length / t.mis.length * 100);
+}
+const weekSubjPct = (W, sid) => { const ts = W.tasks[sid] || []; return ts.length ? Math.round(ts.reduce((a, t) => a + taskPct(t, R.stats), 0) / ts.length) : 0; };
+const weekPct = W => Math.round(SUBJ.reduce((a, s) => a + weekSubjPct(W, s.id), 0) / SUBJ.length);
+const allXP = () => PACK_KEYS.reduce((a, k) => a + ((R.subj[PACKS[k].store] || {}).xp || 0), 0);
+const lvl = () => Math.floor(allXP() / 300) + 1;
+function streak(days) { const set = new Set(days || []); let n = 0, d = dnum(today()); if (!set.has(today())) d--; while (set.has(new Date(d * DAY).toISOString().slice(0, 10))) { n++; d--; } return n; }
+function cwBonus(days) {
+  const elapsed = Math.max(0, Math.min(CW_DAYS, dnum(today()) - dnum(CW_FROM) + 1)); if (!elapsed) return {bonus: 0, n: 0, elapsed};
+  const n = (days || []).filter(d => d >= CW_FROM && d <= CW_TO).length;
+  return {bonus: Math.min(1, n / elapsed), n, elapsed};
+}
+function cwMark(stats, days, sid) {
+  const ps = CW_PACKS[sid], scs = ps.map(pk => (stats[pk] || {}).sc || 0);
+  const avg = scs.reduce((a, b) => a + b, 0) / ps.length, b = cwBonus(days);
+  return {avg, bonus: b.bonus, mark: Math.min(10, avg / 10 + b.bonus), started: dnum(today()) >= dnum(CW_FROM)};
+}
+const band = v => v == null ? 'na' : v >= 8 ? 'a' : v >= 6.5 ? 'b' : v >= 5 ? 'c' : 'd';
+const markPill = v => `<span class="mark ${band(v)}">${v == null ? '—' : v.toFixed(1)}</span>`;
+function refreshStats() {
+  const cur = BC.P && BC.P.key, grp = Object.assign({}, R.grp || {}); let ch = false;
+  PACK_KEYS.forEach(k => { if (R.subj[PACKS[k].store]) { activate(k); const st = subjStats(); if (JSON.stringify(st.sc) !== JSON.stringify((R.stats[k] || {}).sc)) ch = true; R.stats[k] = st; } });
+  if (cur) activate(cur);
+  R.grp = Object.assign(grp, cur && PACKS[cur].group ? {[PACKS[cur].group]: cur} : {});
+  return ch;
+}
+function markDay() {
+  if (!R.name) return; R.days = R.days || []; const t = today();
+  const ch = refreshStats();
+  if (!R.days.includes(t)) { R.days.push(t); R.days = R.days.slice(-120); save(); } else if (ch) save();
+}
+
+/* ---------- shell ---------- */
+const NAV = [['home', 'Home', 'Trang chủ', 'home'], ['chal', 'Weekly challenges', 'Thử thách tuần', 'cal'], ['board', 'Leaderboard', 'Bảng xếp hạng', 'trophy'], ['prog', 'My progress', 'Tiến độ của tôi', 'chart'], ['rew', 'Rewards', 'Phần thưởng', 'gift'], ['guide', 'Roadmap', 'Lộ trình', 'book']];
+function favSubj() { let b = 'bus', m = -1; SUBJ.forEach(s => { const v = CW_PACKS[s.id].reduce((a, pk) => a + ((R.subj[PACKS[pk].store] || {}).xp || 0), 0); if (v > m) { m = v; b = s.id; } }); return b; }
+function shell(main) {
+  const el = document.getElementById('arena'), xp = allXP(), achN = PACK_KEYS.reduce((a, k) => a + Object.keys((R.subj[PACKS[k].store] || {}).ach || {}).length, 0);
+  el.innerHTML = `<div class="layout">
+  <header class="hud"><div class="me"><div class="ava">${mascot(favSubj(), 58)}</div><div><b>${esc(R.name || bi('Guest', 'Khách'))}</b><div class="lv"><span class="crown">Lv. ${lvl()}</span><span class="xp"><i style="width:${Math.round(xp % 300 / 3)}%"></i><em>${xp % 300}/300 XP</em></span></div></div></div>
+  <div class="chips"><span class="chip" title="${bi('Days in a row', 'Số ngày liên tiếp')}">${ICON.flame}${streak(R.days)} ${bi('days', 'ngày')}</span><span class="chip" title="XP">${ICON.star}${xp}</span><span class="chip" title="${bi('Badges', 'Huy hiệu')}">${ICON.gem}${achN}</span>
+  <span class="lang2"><button data-al="en" class="${vi() ? '' : 'on'}">EN</button><button data-al="vi" class="${vi() ? 'on' : ''}">VI</button></span><span class="sync">${GAS ? (gas.status === 'err' ? bi('Not saved – check internet', 'Chưa lưu – kiểm tra mạng') : bi('Saved', 'Đã lưu')) : bi('Saved in this browser', 'Lưu trên trình duyệt')}</span></div></header>
+  <nav class="side" aria-label="Menu">${NAV.map(([k, en, v, ic]) => `<button class="nav${k === page ? ' on' : ''}" data-an="${k}">${ICON[ic]}<span>${bi(en, v)}</span></button>`).join('')}</nav>
+  <div class="amain" id="amain">${main}</div></div>`;
+  scrollTo(0, 0);
+}
+const ROUTES = {home: () => drawHome(), chal: () => drawChal(), board: () => drawBoard(), prog: () => drawProg(), rew: () => drawRew(), guide: () => drawGuide()};
+function draw() { if (!R.name && GAS) return drawLogin(); (ROUTES[page] || drawHome)(); }
+
+/* ---------- login ---------- */
+function drawLogin() {
+  const el = document.getElementById('arena'), names = gas.roster || [];
+  el.innerHTML = `<div style="max-width:1000px;margin:0 auto;padding:14px"><div class="banner"><span class="cls">${CLASS}</span><b>IGCSE Learning Arena</b></div><div class="scene">${SCENE}</div>
+  <div class="card login"><h2>${bi('Welcome to Learning Arena', 'Chào mừng đến Learning Arena')}</h2><p>${bi('Choose your name to enter. Your progress saves automatically to the class tracking sheet.', 'Chọn tên của em để vào. Tiến độ tự động lưu vào bảng theo dõi của lớp.')}</p>
+  <select id="anm"><option value="">${names.length ? bi('Choose your name…', 'Chọn tên của em…') : bi('Loading the class list…', 'Đang tải danh sách lớp…')}</option>${names.map(n => `<option>${esc(n)}</option>`).join('')}</select>
+  <button class="btn" id="ago" disabled>${bi('Enter the arena', 'Vào đấu trường')}</button></div></div>`;
+  const sel = $a('#anm'), b = $a('#ago');
+  sel.onchange = () => b.disabled = !sel.value;
+  b.onclick = () => { if (!sel.value) return; b.disabled = true; b.textContent = bi('Loading…', 'Đang tải…'); gasSwitch(sel.value).then(() => { markDay(); draw(); }); };
+}
+
+/* ---------- home ---------- */
+function plateTasks(W, sid) { return (W.tasks[sid] || []).filter(t => PACKS[t.pk]); }
+function drawHome() {
+  const W = WEEKS[selW], cw = curWeekIdx();
+  const plates = SUBJ.map(s => { const [x, y] = PLATES[s.id]; return `<button class="plate" data-as="${s.id}" style="left:${x}%;top:${y}%;background:${s.col}"><b>${s.name}</b><small>IGCSE (${s.code}) · ${weekSubjPct(W, s.id)}%</small></button>`; }).join('');
+  const isles = SUBJ.map(s => `<button class="isle" data-as="${s.id}" style="background:${s.col}">${mascot(s.id, 48)}<span><b>${s.name}</b><small>IGCSE ${s.code} · ${weekSubjPct(W, s.id)}%</small></span></button>`).join('');
+  const nodes = WEEKS.map((X, i) => { const p = weekPct(X), st = p >= 100 ? 'done' : X.mid ? 'mid' : 'open';
+    return `<button class="node ${st}${i === selW ? ' cur' : ''}" data-aw="${i}">Week ${X.w}${i === selW ? ICON.play : p >= 100 ? ICON.check : ''}<small>${ddmm(X.start)}</small>${X.mid ? '<em>MIDTERM</em>' : ''}</button>`; }).join('');
+  const counts = SUBJ.map(s => `<div class="count" style="border-color:${s.col};color:${s.col}">${s.name}<b>${weekSubjPct(W, s.id)}%</b></div>`).join('');
+  const done = weekPct(W) >= 100, claimed = (R.chest || {})['w' + W.w];
+  shell(`<div class="banner"><span class="cls">${CLASS}</span><b>IGCSE Learning Arena</b></div>
+  <div class="scene">${SCENE}${plates}</div><div class="isles">${isles}</div>
+  <div class="path">${nodes}</div>
+  <div class="bottom"><div class="panel"><h3>Week ${W.w} ${bi('challenges', '– thử thách')}</h3><p class="wk">${W.term} · ${dmy(W.start)} – ${dmy(new Date((dnum(W.start) + 6) * DAY).toISOString().slice(0, 10))}${selW === cw && today() >= W.start ? ' · ' + bi('this week', 'tuần này') : ''}</p>
+   <p class="note">${W.mid ? bi('Midterm 3 week: no new chapters – redo your mistakes in every chapter (Mission 5 · Mastery) and revise the weak points shown in My progress.', 'Tuần thi giữa kỳ 3: không có chương mới – làm lại câu sai ở mọi chương (Nhiệm vụ 5 · Làm chủ) và ôn các phần yếu trong Tiến độ của tôi.') : bi('Tap an island to start. Finish all the missions of each subject this week.', 'Bấm vào một hòn đảo để bắt đầu. Hoàn thành mọi nhiệm vụ của từng môn trong tuần này.')}</p>
+   <div class="counts">${counts}</div>${cwNote()}</div>
+  <div class="panel"><h3>${bi('Week chest', 'Rương tuần')}</h3><div class="reward">${CHEST}<div style="flex:1"><div class="meter"><i style="width:${weekPct(W)}%"></i><em>${weekPct(W)}% ${bi('done', 'hoàn thành')}</em></div>
+   <p class="note">${claimed ? bi('Week chest opened!', 'Đã mở rương tuần!') : done ? bi('All tasks done – open the chest!', 'Xong hết nhiệm vụ – mở rương thôi!') : bi('Finish every task this week to open the chest.', 'Hoàn thành mọi nhiệm vụ trong tuần để mở rương.')}</p>${!claimed && done ? `<button class="btn" id="aclaim">${bi('Open chest', 'Mở rương')}</button>` : ''}</div></div></div></div>`);
+  const c = $a('#aclaim'); if (c) c.onclick = () => { R.chest = R.chest || {}; R.chest['w' + W.w] = Date.now(); save(); toast(bi('Well done! Week chest ' + W.w + ' opened.', 'Giỏi lắm! Đã mở rương tuần ' + W.w + '.')); drawHome(); };
+  const cur = $a('.node.cur'); if (cur) cur.scrollIntoView({inline: 'center', block: 'nearest'});
+}
+function cwNote() {
+  return `<div class="cwbox"><b class="r">${bi('Weeks 2–3 = 1 coursework mark (out of 10) for each subject.', 'Tuần 2–3 = 1 cột điểm thường xuyên (thang 10) cho mỗi môn.')}</b> ${bi('Mark = average % correct (first try, out of all questions) of the Week 2 and Week 3 chapters, <b>+ up to 1 point (10%) for logging in every day</b> from 21/12 to 03/01. A chapter you do not start counts as 0%.', 'Điểm = trung bình % câu đúng (lần đầu, trên tổng số câu) của chương Tuần 2 và Tuần 3, <b>+ tối đa 1 điểm (10%) nếu em vào học mỗi ngày</b> từ 21/12 đến 03/01. Chương không làm = 0%.')}</div>`;
+}
+
+/* ---------- enter a chapter ---------- */
+function enter(pk) {
+  if (!PACKS[pk]) return;
+  off(); activate(pk); save(); go('chapter-6');
+}
+function subjChooser(sid) {
+  const W = WEEKS[selW], ts = plateTasks(W, sid);
+  if (ts.length === 1) return enter(ts[0].pk);
+  page = 'chal'; drawChal(sid);
+}
+
+/* ---------- weekly challenges ---------- */
+function drawChal(focus) {
+  const W = WEEKS[selW];
+  const tabs = WEEKS.map((X, i) => `<button class="tab${i === selW ? ' on' : ''}" data-aw2="${i}" style="${i === selW ? 'background:var(--navy)' : ''}">Week ${X.w}${X.mid ? ' · Midterm' : ''}</button>`).join('');
+  const blocks = SUBJ.map(s => { const ts = plateTasks(W, s.id);
+    const rows = ts.map(t => { const P = PACKS[t.pk], md = store(t.pk).md || {}, p = taskPct(t, R.stats);
+      const ms = P.missions.filter(m => !t.mis || t.mis.includes(m.n)).map(m => `<span class="${md[m.n] ? 'ok' : ''}">${md[m.n] ? '✓ ' : ''}${m.n}. ${esc(tx(m))}</span>`).join('');
+      return `<div class="task" style="--c:${s.col}">${mascot(s.id, 46)}<div><b>${esc(tx(P.c6.label))}: ${esc(tx(P.c6.title))}</b><span class="asub">${t.mis ? bi('Missions', 'Nhiệm vụ') + ' ' + t.mis.join(', ') : bi('All 5 missions', 'Cả 5 nhiệm vụ')} · ${p}%</span><div class="mlist">${ms}</div></div><button class="btn navy" data-ap="${t.pk}">${p >= 100 ? bi('Review', 'Xem lại') : p ? bi('Continue', 'Tiếp tục') : bi('Start', 'Bắt đầu')}</button><div class="abar"><i style="width:${p}%"></i></div></div>`; }).join('');
+    return `<div class="card" id="ac-${s.id}" style="margin-bottom:12px;border-top:6px solid ${s.col}"><div class="row">${mascot(s.id, 52)}<h3>${s.name} <span class="note">IGCSE ${s.code}</span></h3></div>${rows || `<p class="note">${bi('No task this week.', 'Tuần này không có nhiệm vụ.')}</p>`}</div>`; }).join('');
+  shell(`<h2>Week ${W.w} ${bi('challenges', '– thử thách')}</h2><p class="note">${W.term} · ${dmy(W.start)} – ${dmy(new Date((dnum(W.start) + 6) * DAY).toISOString().slice(0, 10))}</p><div class="tabs">${tabs}</div>${W.cw ? cwNote() : ''}${blocks}`);
+  if (focus) { const e = $a('#ac-' + focus); if (e) e.scrollIntoView({block: 'start'}); }
+}
+
+/* ---------- leaderboard + coursework ---------- */
+async function drawBoard() {
+  shell(`<h2>${bi('Leaderboard', 'Bảng xếp hạng')}</h2><p class="note">${bi('Loading…', 'Đang tải…')}</p>`);
+  let rows = [];
+  try { R.stats[BC.P.key] = subjStats(); if (R.name && GAS) await gasPush(); rows = GAS ? await gcall('getBoard') : []; } catch (e) {}
+  if (page !== 'board') return;
+  rows = (rows || []).filter(r => r.name === R.name || !/\(test\)/i.test(r.name)).map(r => r.name === R.name ? Object.assign({}, r, {stats: Object.assign({}, r.stats, R.stats), days: R.days || [], last: new Date().toISOString(), xp: Math.max(r.xp || 0, allXP())}) : r);
+  if (!rows.some(r => r.name === R.name) && R.name) rows.push({name: R.name, stats: R.stats, days: R.days || [], last: new Date().toISOString(), xp: allXP()});
+  const W = WEEKS[selW];
+  const calc = r => { const st = r.stats || {}; const per = SUBJ.map(s => { const ps = CW_PACKS[s.id]; return Math.round(ps.reduce((a, pk) => a + (statOf(st, pk).pct || 0), 0) / ps.length); });
+    const scs = PACK_KEYS.map(pk => statOf(st, pk).sc || 0);
+    return Object.assign({}, r, {per, done: Math.round(per.reduce((a, b) => a + b, 0) / per.length), sc: Math.round(scs.reduce((a, b) => a + b, 0) / scs.length), wk: Math.round(SUBJ.reduce((a, s) => a + ((W.tasks[s.id] || []).reduce((x, t) => x + taskPct(t, st, r.name === R.name ? R.subj : (r.subj || {})), 0) / Math.max(1, (W.tasks[s.id] || []).length)), 0) / SUBJ.length), str: streak(r.days), marks: SUBJ.map(s => cwMark(st, r.days, s.id))}); };
+  const B = rows.map(calc).sort((a, b) => b.done - a.done || b.sc - a.sc || (b.xp || 0) - (a.xp || 0));
+  const me = B.find(r => r.name === R.name);
+  const ago = s => { if (!s) return '—'; const m = Math.round((Date.now() - new Date(s).getTime()) / 60000); return m < 2 ? bi('online now', 'vừa xong') : m < 60 ? m + bi(' min ago', ' phút trước') : m < 1440 ? Math.round(m / 60) + bi(' h ago', ' giờ trước') : Math.round(m / 1440) + bi(' days ago', ' ngày trước'); };
+  const head = me ? `<div class="counts" style="margin:10px 0 14px"><div class="count" style="border-color:var(--navy);color:var(--navy)">${bi('Rank', 'Hạng')}<b>#${B.indexOf(me) + 1} / ${B.length}</b></div><div class="count" style="border-color:#2fa45a;color:#1f7a40">${bi('% learned', '% hoàn thành')}<b>${me.done}%</b></div><div class="count" style="border-color:#e09a00;color:#a86b00">${bi('% correct', '% đúng')}<b>${me.sc}%</b></div><div class="count" style="border-color:#f07a1a;color:#c25400">${bi('Day streak', 'Chuỗi ngày')}<b>${me.str}</b></div></div>` : '';
+  const table = `<div class="card scroll"><table class="lb"><thead><tr><th>#</th><th>${bi('Student', 'Học sinh')}</th><th>Week ${W.w}</th><th>${bi('Learned', 'Hoàn thành')}</th><th>${bi('Correct', 'Đúng')}</th><th>XP</th><th>${bi('Streak', 'Chuỗi')}</th><th>${bi('Last seen', 'Lần cuối')}</th></tr></thead><tbody>${B.map((r, i) =>
+    `<tr class="${r.name === R.name ? 'mine' : ''}"><td><b>${i + 1}</b></td><td><span class="who">${mascot(SUBJ[[...r.name].reduce((a, c) => a + c.charCodeAt(0), 0) % 4].id, 34)}${esc(r.name)}</span></td><td>${r.wk}%</td><td>${r.done}%</td><td>${r.sc}%</td><td>${r.xp || 0}</td><td>${r.str} ${bi('days', 'ngày')}</td><td>${ago(r.last)}</td></tr>`).join('')}</tbody></table>
+   <p class="note">${bi('“Learned” = missions finished in all chapters. “Correct” = questions answered correctly the first time, out of all questions.', '“Hoàn thành” = nhiệm vụ đã xong ở mọi chương. “Đúng” = số câu đúng ngay lần đầu trên tổng số câu.')}</p></div>`;
+  const cw = `<div class="card scroll" style="margin-top:14px;border-top:6px solid #d62828"><h2 style="color:#d62828">${bi('Coursework mark · Weeks 2–3', 'Điểm thường xuyên · Tuần 2–3')}</h2>${cwNote()}
+   <table class="lb"><thead><tr><th>${bi('Student', 'Học sinh')}</th>${SUBJ.map(s => `<th style="color:${s.col}">${s.name}</th>`).join('')}<th>${bi('Days logged in', 'Ngày vào học')}</th></tr></thead><tbody>${B.slice().sort((a, b) => a.name.localeCompare(b.name)).map(r => { const b = cwBonus(r.days);
+     return `<tr class="${r.name === R.name ? 'mine' : ''}"><td><b>${esc(r.name)}</b></td>${r.marks.map(m => `<td>${m.started ? markPill(m.mark) : markPill(null)}<span class="asub">${Math.round(m.avg)}% + ${m.bonus.toFixed(1)}</span></td>`).join('')}<td>${b.elapsed ? b.n + ' / ' + b.elapsed : bi('from 21/12', 'từ 21/12')}</td></tr>`; }).join('')}</tbody></table>
+   <p class="note"><span class="mark a">8–10</span> <span class="mark b">6.5–7.9</span> <span class="mark c">5–6.4</span> <span class="mark d">${bi('below 5', 'dưới 5')}</span> · ${bi('Marks start counting on 21/12.', 'Điểm bắt đầu tính từ 21/12.')}</p></div>`;
+  shell(`<h2>${bi('Leaderboard', 'Bảng xếp hạng')} · Week ${W.w}</h2>${head}${table}${cw}`);
+}
+
+/* ---------- my progress ---------- */
+function drawProg() {
+  const cards = SUBJ.map(s => {
+    const rows = CW_PACKS[s.id].filter(pk => PACKS[pk]).map(pk => { const P = PACKS[pk], st = R.stats[pk] || {}, p = st.pct || 0;
+      const weak = (st.weak || []).map(id => { const x = (P.subs || []).find(y => y.id === id); return x ? (x.no ? x.no + ' ' : '') + tx(x) : ''; }).filter(Boolean);
+      return `<div class="topic"><b>${esc(tx(P.c6.label))} · ${esc(tx(P.c6.title))}</b><em>${p}%</em><div class="abar"><i style="width:${p}%;background:${s.col}"></i></div><span class="note">${bi('Correct', 'Đúng')}: ${st.sc || 0}% · ${bi('Accuracy (answered)', 'Chính xác (câu đã làm)')}: ${st.acc == null ? '—' : st.acc + '%'}${weak.length ? ' · <b style="color:#d9434b">' + bi('Needs work: ', 'Cần ôn: ') + esc(weak.join('; ')) + '</b>' : ''}</span> <button class="btn ghost" style="min-height:36px;padding:4px 12px" data-ap="${pk}">${bi('Open', 'Mở')}</button></div>`; }).join('');
+    const m = cwMark(R.stats, R.days, s.id);
+    return `<div class="card" style="border-top:6px solid ${s.col}"><div class="row">${mascot(s.id, 48)}<h3>${s.name}</h3><span style="margin-left:auto" title="${bi('Coursework mark so far', 'Điểm thường xuyên hiện tại')}">${markPill(m.started ? m.mark : null)}</span></div>${rows}</div>`; }).join('');
+  const b = cwBonus(R.days);
+  shell(`<h2>${bi('My progress', 'Tiến độ của tôi')}</h2>${cwNote()}<div class="counts" style="margin:10px 0 12px"><div class="count" style="border-color:var(--navy);color:var(--navy)">${bi('Days logged in', 'Ngày vào học')}<b>${b.elapsed ? b.n + '/' + b.elapsed : (R.days || []).length}</b></div><div class="count" style="border-color:#f07a1a;color:#c25400">${bi('Day streak', 'Chuỗi ngày')}<b>${streak(R.days)}</b></div><div class="count" style="border-color:#2fa45a;color:#1f7a40">${bi('Daily bonus', 'Điểm cộng')}<b>+${b.bonus.toFixed(1)}</b></div><div class="count" style="border-color:#e09a00;color:#a86b00">XP<b>${allXP()}</b></div></div><div class="acts">${cards}</div>`);
+}
+
+/* ---------- rewards ---------- */
+const ACHN = {vocab: ['Word Master', 'Bậc thầy từ vựng'], perfect: ['Perfect Score', 'Điểm tuyệt đối'], master: ['Chapter Master', 'Làm chủ chương'], analyst: ['Analyst', 'Nhà phân tích'], decision: ['Decision Maker', 'Người ra quyết định'], case: ['Case Solver', 'Giải tình huống']};
+function drawRew() {
+  const ch = WEEKS.filter(W => (R.chest || {})['w' + W.w]);
+  const list = []; PACK_KEYS.forEach(pk => { const P = PACKS[pk], a = (R.subj[P.store] || {}).ach || {}; (P.ach || []).forEach(k => list.push({k, ok: !!a[k], n: (ACHN[k] || [k, k])[vi() ? 1 : 0], d: tx(P.c6.label) + ' · ' + tx(P.groupName || P.subject), c: SUBJ.find(s => CW_PACKS[s.id].includes(pk)).col})); });
+  shell(`<h2>${bi('Rewards', 'Phần thưởng')}</h2><div class="card" style="margin:10px 0 14px"><div class="reward">${CHEST}<div><h3>${bi('Week chests opened', 'Rương tuần đã mở')}: ${ch.length}</h3><p class="note">${ch.length ? ch.map(W => 'Week ' + W.w).join(', ') : bi('Finish every task in a week to open its chest.', 'Hoàn thành mọi nhiệm vụ trong tuần để mở rương.')}</p></div></div></div>
+  <h3 style="margin-bottom:8px">${bi('Badges', 'Huy hiệu')}</h3><div class="badges">${list.map(x => `<div class="badge${x.ok ? '' : ' off'}">${badgeSvg(x.c)}<b>${esc(x.n)}</b><p class="note">${esc(x.d)}</p></div>`).join('')}</div>`);
+}
+
+/* ---------- roadmap ---------- */
+function drawGuide() {
+  const rows = WEEKS.map((W, i) => `<tr${i === curWeekIdx() ? ' style="background:#fff4cc"' : ''}><td><b>Week ${W.w}</b><br><span class="note">${dmy(W.start)}</span><br><span class="note">${W.term}</span></td>${SUBJ.map(s => `<td>${plateTasks(W, s.id).map(t => `<button class="btn ghost" style="min-height:34px;padding:4px 10px;margin:2px 0;font-size:13px" data-ap="${t.pk}">${esc(tx(PACKS[t.pk].c6.label))}${t.mis ? ' · ' + bi('M', 'NV') + t.mis.join(',') : ''}</button>`).join('<br>')}</td>`).join('')}</tr>`).join('');
+  shell(`<h2>${bi('Roadmap to Midterm 3', 'Lộ trình đến giữa kỳ 3')}</h2><p class="note">${bi('All chapters must be finished before 04/01/2027 (Midterm 3).', 'Mọi chương phải hoàn thành trước 04/01/2027 (giữa kỳ 3).')}</p>${cwNote()}
+  <div class="card scroll"><table><thead><tr><th>${bi('Week', 'Tuần')}</th>${SUBJ.map(s => `<th style="color:${s.col}">${s.name}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`);
+}
+
+/* ---------- on / off + events ---------- */
+function on(p) {
+  page = p || page || 'home';
+  const el = document.getElementById('arena'); el.hidden = false; document.body.classList.add('arena-on');
+  if (location.hash !== '#arena') history.replaceState(null, '', '#arena');
+  markDay(); draw();
+}
+function off() { document.getElementById('arena').hidden = true; document.body.classList.remove('arena-on'); }
+const isOn = () => document.body.classList.contains('arena-on');
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-arena],[data-an],[data-as],[data-aw],[data-aw2],[data-ap],[data-al]'); if (!b) return;
+  if (b.dataset.arena !== undefined) { e.preventDefault(); e.stopPropagation(); on('home'); return; }
+  if (!b.closest('#arena')) return;
+  if (b.dataset.an) { page = b.dataset.an; draw(); }
+  else if (b.dataset.as) subjChooser(b.dataset.as);
+  else if (b.dataset.aw) { selW = +b.dataset.aw; drawHome(); }
+  else if (b.dataset.aw2) { selW = +b.dataset.aw2; drawChal(); }
+  else if (b.dataset.ap) enter(b.dataset.ap);
+  else if (b.dataset.al) { R.lang = b.dataset.al; save(); render(); draw(); }
+}, true);
+/* keep the arena in sync with the app */
+const _render = render;
+render = function () { _render.apply(this, arguments); if (isOn()) draw(); };
+const _nameModal = nameModal;
+nameModal = function (then) { if (isOn() && GAS) { R.name = ''; drawLogin(); return; } return _nameModal(then); };
+const _gasSwitch = gasSwitch;
+gasSwitch = async function (name, then) { const r = await _gasSwitch(name, then); markDay(); if (isOn()) draw(); return r; };
+window.ARENA = {on, off, draw};
+/* start on the arena unless the link points into a chapter */
+const h = location.hash.slice(1);
+if (!h || h === 'arena' || h === 'city') on('home');
+})();
+
+/* ===== ARENA END ===== */
 }

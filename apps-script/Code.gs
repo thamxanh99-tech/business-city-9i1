@@ -10,6 +10,10 @@ const STUDENTS = ['Betty', 'Ally', 'Tina', 'Hannah', 'Elsa', 'Jessica', 'Katie',
 const TZ = 'Asia/Ho_Chi_Minh';
 const MIN_PER_WEEK = 10;          // số câu tối thiểu mỗi tuần để được tính "Đạt"
 const CHUNK = 45000;              // một ô Google Sheet chứa tối đa 50 000 ký tự
+/* Coursework (điểm thường xuyên) – Weeks 2–3 of Term 3: average % correct (first try, out of all questions)
+   of the Week 2 and Week 3 chapters + up to 1 point (10%) for logging in every day from 21/12 to 03/01. */
+const CW_FROM = '2026-12-21', CW_TO = '2027-01-03', CW_DAYS = 14;
+const CW = [['Business', ['business', 'business7']], ['Toán', ['math', 'math9']], ['Science', ['science', 'science2']], ['English', ['english9']]];
 const SUBJ = {business: 'Business Ch6', business7: 'Business Ch7', math: 'Toán Ch8', math9: 'Toán Ch9', science: 'Science C1', science2: 'Science C2', english9: 'English'};
 
 function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
@@ -116,16 +120,18 @@ function getBoard() {
   const d = sh_('Data'), n = d.getLastRow(), w = Math.max(d.getLastColumn(), 3);
   const rows = n >= 2 ? d.getRange(2, 1, n - 1, w).getValues() : [];
   const out = getStudents().map(name => {
-    const r = rows.find(x => x[0] === name); let stats = {}, xp = 0, last = '';
+    const r = rows.find(x => x[0] === name); let stats = {}, xp = 0, last = '', days = [], subjMd = {};
     if (r) {
       if (r[1]) last = new Date(r[1]).toISOString();
       try {
         const R = JSON.parse(r.slice(2).join(''));
-        Object.keys(R.stats || {}).forEach(k => { const s = R.stats[k] || {}; stats[k] = {pct: s.pct || 0, acc: s.acc == null ? null : s.acc, weak: s.weak || []}; });
+        Object.keys(R.stats || {}).forEach(k => { const s = R.stats[k] || {}; stats[k] = {pct: s.pct || 0, acc: s.acc == null ? null : s.acc, sc: s.sc || 0, weak: s.weak || []}; });
+        days = (R.days || []).slice(-40);
+        subjMd = {}; Object.keys(R.subj || {}).forEach(k => subjMd[k] = {md: (R.subj[k] || {}).md || {}});
         xp = Object.keys(R.subj || {}).reduce((a, k) => a + ((R.subj[k] || {}).xp || 0), 0);
       } catch (e) {}
     }
-    return {name: name, last: last, xp: xp, stats: stats};
+    return {name: name, last: last, xp: xp, stats: stats, days: days, subj: subjMd};
   });
   try { cache.put('board', JSON.stringify(out), 60); } catch (e) {}
   return out;
@@ -162,6 +168,7 @@ function saveProgress(name, json, sumJson) {
     const cell = tt.getRange(tr, c); cell.setValue((Number(cell.getValue()) || 0) + n);
     /* overview row */
     updateOverviewRow_(name, sum, now);
+    try { updateCw_(name, JSON.parse(json)); } catch (e) {}
     try { CacheService.getScriptCache().remove('board'); } catch (e) {}
   } finally { lock.releaseLock(); }
   return true;
@@ -195,4 +202,30 @@ function refreshOverview() {
   const names = getStudents(), tt = sh_('TheoTuan');
   weekCol_(weekLabel_(new Date()));
   names.forEach(n => { const tr = rowOf_(tt, n, true); const last = tt.getLastColumn(); for (let c = 2; c <= last; c++) { const cell = tt.getRange(tr, c); if (cell.getValue() === '') cell.setValue(0); } refreshRow_(n); });
+}
+
+/* ---------- coursework tab (DiemTX) ---------- */
+function cwHeaders_() {
+  const h = ['Học sinh'];
+  CW.forEach(c => c[1].forEach((k, i) => h.push(c[0] + (c[1].length > 1 ? (i ? ' – Tuần 3' : ' – Tuần 2') : ' – Tuần 2–3') + ' (% đúng)')));
+  h.push('Số ngày vào học (21/12–03/01)', 'Điểm cộng (tối đa 1)');
+  CW.forEach(c => h.push('Điểm TX ' + c[0] + ' (/10)'));
+  return h;
+}
+function updateCw_(name, R) {
+  const H = cwHeaders_();
+  let s = sh_('DiemTX'); if (!s) s = tab_('DiemTX', H);
+  s.getRange(1, 1, 1, H.length).setValues([H]).setFontWeight('bold').setBackground('#b3261e').setFontColor('#ffffff').setWrap(true);
+  const st = R.stats || {}, sc = k => (st[k] && st[k].sc) || 0;
+  const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  const day0 = new Date(CW_FROM + 'T00:00:00Z').getTime(), dnow = new Date(today + 'T00:00:00Z').getTime();
+  const elapsed = Math.max(0, Math.min(CW_DAYS, Math.round((dnow - day0) / 86400000) + 1));
+  const n = (R.days || []).filter(x => x >= CW_FROM && x <= CW_TO).length;
+  const bonus = elapsed ? Math.min(1, n / elapsed) : 0;
+  const row = [name];
+  CW.forEach(c => c[1].forEach(k => row.push(sc(k))));
+  row.push(elapsed ? n + '/' + elapsed : 0, Math.round(bonus * 10) / 10);
+  CW.forEach(c => { const avg = c[1].reduce((a, k) => a + sc(k), 0) / c[1].length; row.push(elapsed ? Math.round(Math.min(10, avg / 10 + bonus) * 10) / 10 : ''); });
+  const r = rowOf_(s, name, true);
+  s.getRange(r, 1, 1, row.length).setValues([row]);
 }

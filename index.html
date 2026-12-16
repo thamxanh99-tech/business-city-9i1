@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Business City – 9I1</title>
+<title>9I1 IGCSE Learning Arena</title>
 <meta name="claude:search" content="Business City is a Duolingo-style learning app for Cambridge IGCSE with four subjects: Business Studies (Chapter 6 Motivating employees), Mathematics (Chapter 8 Introduction to probability), Combined Science (Chemistry C1 States of matter) and English as a Second Language (Unit 8 Work, Unit 9 Communication). Students travel a winding city map of chapters, then complete missions: bilingual reading, vocabulary flashcards, summary tables, Coursebook and Workbook exercises, mini-games and revision of mistakes. It tracks XP, coins, levels, achievements and a teacher class board, in English or Vietnamese.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 /* VOICE: friendly, encouraging, like a game for 15-year-olds but precise about exam content.
    IDEA: a little business city you travel through; each chapter is a building on a winding street.
@@ -34,6 +34,7 @@ button{cursor:pointer}
 </style>
 </head>
 <body>
+<div id="arena" hidden></div>
 <style>
 header.top{position:sticky;top:0;z-index:40;background:rgba(248,245,236,.96);backdrop-filter:blur(6px);border-bottom:2px solid var(--line)}
 .bar{max-width:1100px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:8px max(3vw,12px)}
@@ -57,10 +58,11 @@ nav.links button:hover{background:var(--sage)}
 </style>
 <header class="top">
   <div class="bar">
-    <button class="brand" data-go="city" aria-label="Business City home">
+    <button class="brand" data-arena data-go="city" aria-label="Business City home">
       <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="10" fill="#243B53"/><rect x="9" y="17" width="8" height="15" rx="2" fill="#E8B85C"/><rect x="19" y="10" width="12" height="22" rx="2" fill="#438C83"/><rect x="22" y="14" width="2.5" height="3" fill="#DCE9DF"/><rect x="26" y="14" width="2.5" height="3" fill="#DCE9DF"/><rect x="22" y="20" width="2.5" height="3" fill="#DCE9DF"/><rect x="26" y="20" width="2.5" height="3" fill="#DCE9DF"/><path d="M7 32h26" stroke="#F8F5EC" stroke-width="2" stroke-linecap="round"/></svg>
       <span><b>Business City</b><small>Cambridge IGCSE Business Studies</small></span>
     </button>
+    <button class="arenabtn" data-arena title="Learning Arena">🏰 Arena</button>
     <nav class="links" aria-label="Main">
       <button data-modal="progress"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V12M10 20V6M16 20v-9M22 20H2" stroke="#243B53" stroke-width="2.4" stroke-linecap="round"/></svg> <span class="lbl" data-t="nav.progress">My Progress</span></button>
       <button data-modal="board"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v9h14v-9M10 19v-5h4v5" fill="none" stroke="#243B53" stroke-width="2" stroke-linejoin="round"/></svg> <span class="lbl" data-t="nav.board">Class Board</span></button>
@@ -127,6 +129,7 @@ main{max-width:1100px;margin:0 auto;padding:0 max(3vw,12px) 80px}
 <script src="english.js"></script>
 <script src="ipa.js"></script>
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="arena.css">
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>
