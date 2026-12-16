@@ -341,7 +341,9 @@ function subjStats() {
   if (U) { const uq = U.branches.flatMap(b => b.q).concat(U.mock).map(id => QALL[id]).filter(q => q && q.type !== 'struct');
     /* the ESL unit test counts too: each reading/listening mark = one question */
     const uto = U.utOf || 0, utd = uto && S.utest && (S.utest.tries || S.utest.done), uts = utd ? (S.utest.best || S.utest.sc || 0) : 0, n = uq.length + uto;
-    u = n ? Math.round((uq.reduce((x, q) => x + ((S.h[q.id] && S.h[q.id].f) || 0), 0) + uts) / n * 100) : 0;
+    const mk = new Set(U.mock), fOf = q => (S.h[q.id] && S.h[q.id].f) || 0;
+    const mPrac = uq.filter(q => mk.has(q.id)).reduce((x, q) => x + fOf(q), 0), mBest = (S.mock && S.mock.bestN) || 0;
+    u = n ? Math.round((uq.filter(q => !mk.has(q.id)).reduce((x, q) => x + fOf(q), 0) + Math.max(mPrac, mBest) + uts) / n * 100) : 0;
     up = n ? Math.round((uq.filter(q => S.h[q.id] && S.h[q.id].f !== null && S.h[q.id].f !== undefined).length + (utd ? uto : 0)) / n * 100) : 0; }
   return {pct: pct(), missions: mdoneN(), of: MIS.length, boss: S.boss ? S.boss.score : null, acc: tt.first === null ? null : Math.round(tt.first * 100), sc, weak: weakList().slice(0, 3).map(s => s.id), upd: S.upd || Date.now(), u, up, ut: S.utest && S.utest.tries ? Math.round((S.utest.best || 0) / (S.utest.of || 1) * 100) : null};
 }
@@ -704,7 +706,7 @@ function metaChips(q) {
 }
 function hintsHtml(q, key) {
   const n = S.ans[key]?.hn || 0, H = qt(q).h || [];
-  return `<div class="hints">${n < H.length ? `<button class="btn ghost sm" data-act="hint" data-k="${key}" data-i="${n}">💡 ${t('hint')}${n ? ' ' + (n + 1) : ''}</button>` : ''}</div>${H.slice(0, n).map((h, i) => `<div class="hint"><b>${t('hint')} ${i + 1}:</b> ${h}</div>`).join('')}`;
+  return `<div class="hints">${n < H.length ? `<button class="btn ghost sm" data-act="hint" data-k="${key}" data-i="${n}">💡 ${t('hint')}${n ? ' ' + (n + 1) : ''}</button>` : ''}</div>${H.slice(0, n).map((h, i) => { const o = ((L() === 'vi' ? q.e : q.v).h || [])[i]; return `<div class="hint"><b>💡 ${L() === 'vi' ? 'Gợi ý' : 'Hint'} ${i + 1}:</b> ${h}${o && o !== h ? `<div class="fbo"><span class="lg">${L() === 'vi' ? 'EN' : 'VI'}</span> ${o}</div>` : ''}</div>`; }).join('')}`;
 }
 function caseBox(q, open) { const a = BC.acts[q.act]; if (!a || !tx(a)) return ''; return `<details class="ans" ${open ? 'open' : ''}><summary>${t('caseLbl')}: ${esc(a.label)}${a.title ? ' – ' + esc(a.title) : ''}</summary><div>${biO(a)}</div></details>`; }
 
@@ -1591,7 +1593,7 @@ function drawUnit() {
   ${obj}<h3 style="margin:14px 0 8px">${bi('1 · Theory branches', '1 · Các nhánh lý thuyết')}</h3><p class="note">${bi('Read each branch, then finish its quiz (every question must be answered).', 'Đọc từng nhánh rồi làm xong quiz (phải trả lời hết mọi câu).')}</p><div class="brlist">${cards}</div>
   <h3 style="margin:18px 0 8px">${bi('2 · Mock test (tổng ôn)', '2 · Mock test (tổng ôn)')}</h3>
   <div class="card mockc ${allDone || isTest() ? '' : 'locked'}" style="border-top:6px solid ${s.col}"><p>${bi(U.sid === 'eng' ? '15 questions on vocabulary and grammar.' : '15 questions: exam-style (Cambridge paper format) + Coursebook/Workbook.', U.sid === 'eng' ? '15 câu từ vựng và ngữ pháp.' : '15 câu: dạng đề thi (theo format đề Cambridge) + Coursebook/Workbook.')}</p>
-   ${allDone || isTest() ? `<div class="row"><button class="btn" data-am="p">${bi('Practice mode', 'Chế độ luyện tập')}</button><button class="btn navy" data-am="t">${bi('Test mode', 'Chế độ kiểm tra')}</button></div><p class="note">${bi('Practice: answers and explanations after each question. Test: timed, results at the end.', 'Luyện tập: có đáp án, giải thích sau mỗi câu. Kiểm tra: có giờ, xem kết quả cuối bài.')}${mk.last != null ? ' · ' + bi('Last test', 'Lần gần nhất') + ': ' + mk.last + '% · ' + bi('Best', 'Cao nhất') + ': ' + mk.best + '%' : ''}</p>` : `<p class="note">${ICON.lock} ${bi('Finish all the theory quizzes to unlock the mock test.', 'Hoàn thành mọi quiz lý thuyết để mở mock test.')}</p>`}</div>${utCard(pk)}`);
+   ${allDone || isTest() ? `<div class="row"><button class="btn" data-am="p">${bi('Practice mode', 'Chế độ luyện tập')}</button><button class="btn navy" data-am="t">${bi('Test mode', 'Chế độ kiểm tra')}</button></div><p class="note">${bi('Practice: bilingual answers, explanations and hints after each question. Test: timed, results at the end, up to 3 tries (best score counts).', 'Luyện tập: đáp án, giải thích và gợi ý song ngữ sau mỗi câu. Kiểm tra: có giờ, xem kết quả cuối bài, tối đa 3 lần (lấy điểm cao nhất).')}${mk.last != null ? ' · ' + bi('Last test', 'Lần gần nhất') + ': ' + mk.last + '% · ' + bi('Best', 'Cao nhất') + ': ' + mk.best + '%' : ''}</p>` : `<p class="note">${ICON.lock} ${bi('Finish all the theory quizzes to unlock the mock test.', 'Hoàn thành mọi quiz lý thuyết để mở mock test.')}</p>`}</div>${utCard(pk)}`);
 }
 function termCards(subs) {
   const vs = BC.vocab.filter(v => subs.includes(v.sub)); if (!vs.length) return '';
@@ -1618,19 +1620,20 @@ function drawMock(keep) {
   let body = '';
   if (mockMode === 'p') {
     const n = qs.filter(q => qDone(q.id)).length;
-    body = `<p class="note">${bi('Answer each question – the answer, explanation and evidence appear straight away.', 'Trả lời từng câu – đáp án, giải thích và căn cứ hiện ngay.')} · ${n}/${qs.length}</p><div class="quiz">${qs.map(q => qCard(q, 'mk')).join('')}</div>`;
+    body = `<p class="note">${bi('Answer at your own pace – each answer is checked straight away with a bilingual explanation and evidence. Stuck? Tap 💡 Hint for a bilingual clue.', 'Làm đến đâu kiểm tra đến đó – mỗi câu có đáp án, giải thích song ngữ và căn cứ ngay. Bí thì bấm 💡 Gợi ý (song ngữ).')} · ${n}/${qs.length}</p><div class="quiz">${qs.map(q => qCard(q, 'mk')).join('')}</div>`;
   } else if (mk.run) {
     body = `<div class="timer" id="atimer"></div><form id="tform" class="tform">${qs.map((q, i) => testItem(q, i)).join('')}<button class="btn" type="submit">${bi('Submit', 'Nộp bài')}</button></form>`;
   } else if (mk.rev) {
     const r = mk.rev;
-    body = `<div class="card result"><h3>${bi('Result', 'Kết quả')}: ${r.ok}/${r.n} · ${Math.round(r.ok / r.n * 100)}%</h3><p class="note">${bi('Best', 'Cao nhất')}: ${mk.best}% · ${bi('Tries', 'Số lần')}: ${mk.tries || 1}</p><button class="btn" data-amt="start">${bi('Try again', 'Làm lại')}</button></div>
+    body = `<div class="card result"><h3>${bi('Result', 'Kết quả')}: ${r.ok}/${r.n} · ${Math.round(r.ok / r.n * 100)}%</h3><p class="note">${bi('Best (counts for CAT)', 'Cao nhất (tính điểm TX)')}: ${mk.best}% · ${bi('Tries', 'Số lần')}: ${mk.tries || 1}/${MOCK_MAX}</p>${(mk.tries || 0) < MOCK_MAX ? `<button class="btn" data-amt="start">${bi('Try again', 'Làm lại')} (${bi('try', 'lần')} ${(mk.tries || 0) + 1}/${MOCK_MAX})</button>` : `<p class="note">${bi('No tries left – your best score is kept. You can still use practice mode.', 'Đã hết lượt kiểm tra – giữ điểm cao nhất. Em vẫn có thể ôn ở chế độ luyện tập.')}</p>`}</div>
      ${qs.map((q, i) => `<article class="q ${r.res[q.id] ? 'ok' : ''}"><div class="stem"><b>${i + 1}.</b> ${qt(q).q}</div><p class="yours">${bi('Your answer', 'Em trả lời')}: <b>${esc(r.give[q.id] || '—')}</b> ${r.res[q.id] ? '✅' : '❌'}</p>${fbFull(q, r.res[q.id], true)}</article>`).join('')}`;
   } else {
-    body = `<div class="card"><h3>${bi('Test mode', 'Chế độ kiểm tra')}</h3><p>${bi(qs.length + ' questions · 25 minutes · no answers until you submit. Your first answer to each question counts towards your CAT mark.', qs.length + ' câu · 25 phút · không hiện đáp án cho đến khi nộp. Lần trả lời đầu tiên của mỗi câu được tính vào điểm TX.')}</p><button class="btn navy" data-amt="start">${bi('Start the test', 'Bắt đầu kiểm tra')}</button>${mk.best != null ? `<p class="note">${bi('Best', 'Cao nhất')}: ${mk.best}%</p>` : ''}</div>`;
+    body = `<div class="card"><h3>${bi('Test mode', 'Chế độ kiểm tra')}</h3><p>${bi(qs.length + ' questions · 25 minutes · no answers until you submit. Up to ' + MOCK_MAX + ' tries – your best score counts towards your CAT mark.', qs.length + ' câu · 25 phút · không hiện đáp án cho đến khi nộp. Được làm tối đa ' + MOCK_MAX + ' lần – lấy điểm cao nhất tính vào điểm TX.')}</p>${(mk.tries || 0) < MOCK_MAX ? `<button class="btn navy" data-amt="start">${bi('Start the test', 'Bắt đầu kiểm tra')} (${bi('try', 'lần')} ${(mk.tries || 0) + 1}/${MOCK_MAX})</button>` : `<p class="note">${bi('No tries left.', 'Đã hết lượt kiểm tra.')}</p>`}${mk.best != null ? `<p class="note">${bi('Best', 'Cao nhất')}: ${mk.best}%</p>` : ''}</div>`;
   }
   shell(`${unitHead(pk, bi('Mock test', 'Mock test'))}${tabs}${body}<div class="row brnav"><button class="btn ghost" data-au="${pk}">${bi('Unit menu', 'Về unit')}</button></div>`, keep);
   if (mockMode === 't' && mk.run) runTimer();
 }
+const MOCK_MAX = 3;
 function testItem(q, i) {
   const Q = qt(q), name = 'tq-' + q.id;
   let body = '';
@@ -1659,7 +1662,7 @@ function submitTest() {
     if (!st.c && g) recordSingle(q, key, good);
   });
   const n = U.mock.filter(id => QBY[id]).length, p = Math.round(ok / n * 100);
-  S.mock = {rev: {ok, n, res, give, at: Date.now()}, last: p, best: Math.max(p, mk.best || 0), tries: (mk.tries || 0) + 1};
+  S.mock = {rev: {ok, n, res, give, at: Date.now()}, last: p, best: Math.max(p, mk.best || 0), bestN: Math.max(ok, mk.bestN || 0), tries: (mk.tries || 0) + 1};
   clearInterval(timerT); checkMissions(); save(); R.stats[curPk] = subjStats(); save();
   toast(bi('Submitted: ', 'Đã nộp: ') + ok + '/' + n);
   drawMock();
@@ -1799,7 +1802,7 @@ document.addEventListener('click', e => {
   else if (b.dataset.au) openUnit(b.dataset.au);
   else if (b.dataset.ab) { curB = +b.dataset.ab; page = 'br'; draw(); }
   else if (b.dataset.am) { const U = UNITS[curPk]; if (!(unitBrDone(curPk) || isTest())) { toast(bi('Finish all the theory quizzes first.', 'Hãy làm xong các quiz lý thuyết trước.')); return; } mockMode = b.dataset.am; page = 'mock'; draw(); }
-  else if (b.dataset.amt === 'start') { S.mock = Object.assign(S.mock || {}, {run: {end: Date.now() + 25 * 60000}, rev: null}); save(); drawMock(); }
+  else if (b.dataset.amt === 'start') { if (((S.mock || {}).tries || 0) >= MOCK_MAX) return; S.mock = Object.assign(S.mock || {}, {run: {end: Date.now() + 25 * 60000}, rev: null}); save(); drawMock(); }
   else if (b.dataset.al) { R.lang = b.dataset.al; save(); draw(true); }
   else if (b.dataset.aut) { if (b.dataset.aut === 'redo') { const o = S.utest || {}; if ((o.tries || 0) >= UT_MAX) return; S.utest = {a: o.a, tries: o.tries, best: o.best, of: o.of}; } page = 'utest'; save(); draw(); }
   else if (b.dataset.aout !== undefined) { gasPush(); R.name = ''; drawLogin(); }
