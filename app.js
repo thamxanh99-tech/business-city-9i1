@@ -1526,6 +1526,7 @@ function shell(main, keep) {
   <span class="lang2"><button data-al="en" class="${vi() ? '' : 'on'}">EN</button><button data-al="vi" class="${vi() ? 'on' : ''}">VI</button></span><span class="sync">${GAS ? (gas.status === 'err' ? bi('Not saved – check internet', 'Chưa lưu – kiểm tra mạng') : bi('Saved', 'Đã lưu')) : bi('Saved in this browser', 'Lưu trên trình duyệt')}</span>${GAS ? `<button class="sw" data-aout title="${bi('Switch student', 'Đổi học sinh')}">⇄</button>` : ''}</div></header>
   <nav class="side" aria-label="Menu">${NAV.map(([k, en, v, ic]) => `<button class="nav${k === navOn ? ' on' : ''}" data-an="${k}">${ICON[ic]}<span>${bi(en, v)}</span></button>`).join('')}<div class="sidebox" id="sidebd">${sideBoxHtml()}</div></nav>
   <div class="amain" id="amain">${main}</div></div>`;
+  document.title = '9I1 IGCSE Learning Arena';
   if (!keep) scrollTo(0, 0);
   loadBoard().then(() => { const b = $a('#sidebd'); if (b) b.innerHTML = sideBoxHtml(); });
 }
