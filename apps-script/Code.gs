@@ -12,12 +12,19 @@ const MIN_PER_WEEK = 10;          // số câu tối thiểu mỗi tuần để 
 const CHUNK = 45000;              // một ô Google Sheet chứa tối đa 50 000 ký tự
 /* Coursework (điểm thường xuyên) – Weeks 2–3 of Term 3: average % correct (first try, out of all questions)
    of the Week 2 and Week 3 chapters + up to 1 point (10%) for logging in every day from 21/12 to 03/01. */
-/* Coursework (CAT): every 2 weeks = 1 column per subject. CAT 1 = Week 2; CAT 2 = Weeks 3 + 4 (Week 4 units added later).
-   Mark /10 = average "% correct first try" (u) of the units + up to 1 point for logging in every day in that period. */
-const CATS = [
-  {n: 1, from: '2026-12-16', to: '2026-12-27', subj: [['Business', ['business']], ['Toán', ['math']], ['Science', ['science']], ['English', ['english9']]]},
-  {n: 2, from: '2026-12-28', to: '2027-01-10', subj: [['Business', ['business7']], ['Toán', ['math9']], ['Science', ['science2']], ['English', ['english10']]]}
+/* Weeks: open 0:00 on 'from', close 23:59 on 'to' (Asia/Ho_Chi_Minh). Each subject unit has 3 tasks (quiz, mock, unit test),
+   best of 3 tries each; week score = average of the 3 (stats[pk].w) + 10 if the student worked on 7 different days that week (max 100).
+   CAT: every 2 weeks = 1 column per subject, /10. Saves for a closed week are ignored 30 minutes after it closes. */
+const WEEKS = [
+  {w: 2, from: '2026-12-16', to: '2026-12-27', units: {Business: 'business', 'Toán': 'math', Science: 'science', English: 'english9'}},
+  {w: 3, from: '2026-12-28', to: '2027-01-03', units: {Business: 'business7', 'Toán': 'math9', Science: 'science2', English: 'english10'}},
+  {w: 4, from: '2027-01-04', to: '2027-01-10', units: {}}
 ];
+const CATS = [{n: 1, weeks: [2]}, {n: 2, weeks: [3, 4]}];
+const CAT_SUBJ = ['Business', 'Toán', 'Science', 'English'];
+const GRACE_MIN = 30;
+const isTester_ = n => /\(test\)/i.test(n || '');
+const weekClosedAt_ = W => new Date(W.to + 'T23:59:59+07:00').getTime() + GRACE_MIN * 60000;
 const SUBJ = {business: 'Business Ch6', business7: 'Business Ch7', math: 'Toán Ch8', math9: 'Toán Ch9', science: 'Science C1', science2: 'Science C2', english9: 'English U9', english10: 'English U10'};
 
 function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
@@ -124,18 +131,18 @@ function getBoard() {
   const d = sh_('Data'), n = d.getLastRow(), w = Math.max(d.getLastColumn(), 3);
   const rows = n >= 2 ? d.getRange(2, 1, n - 1, w).getValues() : [];
   const out = getStudents().map(name => {
-    const r = rows.find(x => x[0] === name); let stats = {}, xp = 0, last = '', days = [], subjMd = {};
+    const r = rows.find(x => x[0] === name); let stats = {}, xp = 0, last = '', days = [], wd = [], subjMd = {};
     if (r) {
       if (r[1]) last = new Date(r[1]).toISOString();
       try {
         const R = JSON.parse(r.slice(2).join(''));
-        Object.keys(R.stats || {}).forEach(k => { const s = R.stats[k] || {}; stats[k] = {pct: s.pct || 0, acc: s.acc == null ? null : s.acc, sc: s.sc || 0, weak: s.weak || [], u: s.u || 0, up: s.up || 0}; });
-        days = (R.days || []).slice(-40);
+        Object.keys(R.stats || {}).forEach(k => { const s = R.stats[k] || {}; stats[k] = {pct: s.pct || 0, acc: s.acc == null ? null : s.acc, sc: s.sc || 0, weak: s.weak || [], u: s.u || 0, up: s.up || 0, w: s.w || 0, l: s.l || 0, a: s.a == null ? null : s.a, st: s.st || 0, t: s.t || []}; });
+        days = (R.days || []).slice(-40); wd = (R.wd || []).slice(-60);
         subjMd = {}; Object.keys(R.subj || {}).forEach(k => subjMd[k] = {md: (R.subj[k] || {}).md || {}});
         xp = Object.keys(R.subj || {}).reduce((a, k) => a + ((R.subj[k] || {}).xp || 0), 0);
       } catch (e) {}
     }
-    return {name: name, last: last, xp: xp, stats: stats, days: days, subj: subjMd};
+    return {name: name, last: last, xp: xp, stats: stats, days: days, wd: wd, subj: subjMd};
   });
   try { cache.put('board', JSON.stringify(out), 60); } catch (e) {}
   return out;
@@ -156,6 +163,7 @@ function saveProgress(name, json, sumJson) {
     const now = new Date(), sum = JSON.parse(sumJson || '{}');
     /* full state, split across cells */
     const d = sh_('Data'), r = rowOf_(d, name, true);
+    json = keepClosedWeeks_(d, r, name, json, sum, now.getTime());
     const parts = []; for (let i = 0; i < json.length; i += CHUNK) parts.push(json.slice(i, i + CHUNK));
     const width = Math.max(d.getLastColumn() - 2, parts.length);
     const row = parts.concat(Array(width - parts.length).fill(''));
@@ -176,6 +184,21 @@ function saveProgress(name, json, sumJson) {
     try { CacheService.getScriptCache().remove('board'); } catch (e) {}
   } finally { lock.releaseLock(); }
   return true;
+}
+/* a closed week cannot change any more: put back what was saved before it closed */
+function keepClosedWeeks_(d, r, name, json, sum, now) {
+  if (isTester_(name)) return json;
+  const closed = WEEKS.filter(W => now > weekClosedAt_(W)); if (!closed.length) return json;
+  let oldR = {}; try { const w = d.getLastColumn(); if (w >= 3) oldR = JSON.parse(d.getRange(r, 3, 1, w - 2).getValues()[0].join('') || '{}'); } catch (e) { oldR = {}; }
+  let R; try { R = JSON.parse(json); } catch (e) { return json; }
+  R.subj = R.subj || {}; R.stats = R.stats || {};
+  closed.forEach(W => Object.keys(W.units).forEach(k => { const pk = W.units[k];
+    if (oldR.subj && oldR.subj[pk]) R.subj[pk] = oldR.subj[pk]; else delete R.subj[pk];
+    if (oldR.stats && oldR.stats[pk]) R.stats[pk] = oldR.stats[pk]; else delete R.stats[pk];
+    if (sum.stats) { if (oldR.stats && oldR.stats[pk]) sum.stats[pk] = oldR.stats[pk]; else delete sum.stats[pk]; }
+    if (sum.act) delete sum.act[pk]; }));
+  R.wd = (R.wd || []).filter(x => !closed.some(W => x >= W.from && x <= W.to) || (oldR.wd || []).indexOf(x) >= 0);
+  return JSON.stringify(R);
 }
 function updateOverviewRow_(name, sum, now) {
   const tq = sh_('TongQuan'), r = rowOf_(tq, name, true);
@@ -213,11 +236,8 @@ function refreshOverview() {
 /* ---------- coursework tab (DiemTX) ---------- */
 function cwHeaders_() {
   const h = ['Học sinh'];
-  CATS.forEach(C => {
-    C.subj.forEach(c => h.push('CAT ' + C.n + ' · ' + c[0] + ' (% đúng)'));
-    h.push('CAT ' + C.n + ' · ngày vào học (' + C.from.slice(8) + '/' + C.from.slice(5, 7) + '–' + C.to.slice(8) + '/' + C.to.slice(5, 7) + ')', 'CAT ' + C.n + ' · điểm cộng (tối đa 1)');
-    C.subj.forEach(c => h.push('CAT ' + C.n + ' · ' + c[0] + ' /10'));
-  });
+  WEEKS.filter(W => Object.keys(W.units).length).forEach(W => { CAT_SUBJ.forEach(c => h.push('Tuần ' + W.w + ' · ' + c + ' (% điểm tuần)')); h.push('Tuần ' + W.w + ' · ngày làm bài (/7)', 'Tuần ' + W.w + ' · thưởng +10%'); });
+  CATS.forEach(C => CAT_SUBJ.forEach(c => h.push('CAT ' + C.n + ' (Tuần ' + C.weeks.join('+') + ') · ' + c + ' /10')));
   return h;
 }
 function updateCw_(name, R) {
@@ -226,17 +246,12 @@ function updateCw_(name, R) {
   if (s.getLastRow() > 1 && s.getRange(1, 2).getValue() !== H[1]) s.getRange(2, 1, s.getLastRow() - 1, Math.max(s.getLastColumn(), H.length)).clearContent();
   if (s.getLastColumn() > H.length) s.getRange(1, H.length + 1, Math.max(s.getLastRow(), 1), s.getLastColumn() - H.length).clearContent();
   s.getRange(1, 1, 1, H.length).setValues([H]).setFontWeight('bold').setBackground('#b3261e').setFontColor('#ffffff').setWrap(true);
-  const st = R.stats || {}, u = k => (st[k] && st[k].u) || 0;
-  const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'), dnow = new Date(today + 'T00:00:00Z').getTime();
+  const st = R.stats || {}, wd = R.wd || [], today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  const days = W => wd.filter((x, i, a) => a.indexOf(x) === i && x >= W.from && x <= W.to).length;
+  const score = (W, c) => { const pk = W.units[c]; if (!pk) return null; return Math.min(100, ((st[pk] && st[pk].w) || 0) + (days(W) >= 7 ? 10 : 0)); };
   const row = [name];
-  CATS.forEach(C => {
-    const d0 = new Date(C.from + 'T00:00:00Z').getTime(), len = Math.round((new Date(C.to + 'T00:00:00Z').getTime() - d0) / 86400000) + 1;
-    const elapsed = Math.max(0, Math.min(len, Math.round((dnow - d0) / 86400000) + 1));
-    const n = (R.days || []).filter(x => x >= C.from && x <= C.to).length, bonus = elapsed ? Math.min(1, n / elapsed) : 0;
-    C.subj.forEach(c => row.push(elapsed ? Math.round(c[1].reduce((a, k) => a + u(k), 0) / c[1].length) : ''));
-    row.push(elapsed ? n + '/' + elapsed : '', elapsed ? Math.round(bonus * 10) / 10 : '');
-    C.subj.forEach(c => { const avg = c[1].reduce((a, k) => a + u(k), 0) / c[1].length; row.push(elapsed ? Math.round(Math.min(10, avg / 10 + bonus) * 10) / 10 : ''); });
-  });
+  WEEKS.filter(W => Object.keys(W.units).length).forEach(W => { const open = today >= W.from; CAT_SUBJ.forEach(c => row.push(open ? score(W, c) : '')); row.push(open ? days(W) : '', open ? (days(W) >= 7 ? 'Có' : 'Chưa') : ''); });
+  CATS.forEach(C => CAT_SUBJ.forEach(c => { const v = WEEKS.filter(W => C.weeks.indexOf(W.w) >= 0 && W.units[c] && today >= W.from).map(W => score(W, c)); row.push(v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) / 10 : ''); }));
   const r = rowOf_(s, name, true);
   s.getRange(r, 1, 1, row.length).setValues([row]);
 }

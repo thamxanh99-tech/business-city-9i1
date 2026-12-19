@@ -345,7 +345,7 @@ function subjStats() {
     const mPrac = uq.filter(q => mk.has(q.id)).reduce((x, q) => x + fOf(q), 0), mBest = (S.mock && S.mock.bestN) || 0;
     u = n ? Math.round((uq.filter(q => !mk.has(q.id)).reduce((x, q) => x + fOf(q), 0) + Math.max(mPrac, mBest) + uts) / n * 100) : 0;
     up = n ? Math.round((uq.filter(q => S.h[q.id] && S.h[q.id].f !== null && S.h[q.id].f !== undefined).length + (utd ? uto : 0)) / n * 100) : 0; }
-  return {pct: pct(), missions: mdoneN(), of: MIS.length, boss: S.boss ? S.boss.score : null, acc: tt.first === null ? null : Math.round(tt.first * 100), sc, weak: weakList().slice(0, 3).map(s => s.id), upd: S.upd || Date.now(), u, up, ut: S.utest && S.utest.tries ? Math.round((S.utest.best || 0) / (S.utest.of || 1) * 100) : null};
+  return {pct: pct(), missions: mdoneN(), of: MIS.length, boss: S.boss ? S.boss.score : null, acc: tt.first === null ? null : Math.round(tt.first * 100), sc, weak: weakList().slice(0, 3).map(s => s.id), upd: S.upd || Date.now(), u, up, ...(U ? (() => { try { return window.__uts ? window.__uts(BC.P.key) : {}; } catch (e) { console.warn("uts", e); return {}; } })() : {}), ut: S.utest && S.utest.tries ? Math.round((S.utest.best || 0) / (S.utest.of || 1) * 100) : null};
 }
 function boardRow() {
   R.stats[BC.P.key] = subjStats();
@@ -1400,17 +1400,19 @@ const SUBJ = [
   {id: 'eng', name: 'ESL', vi: 'Tiếng Anh', code: '0510', col: '#e0484f'},
   {id: 'bus', name: 'Business', vi: 'Kinh doanh', code: '0450', col: '#2fa45a'}
 ];
-/* one unit (pack) per subject per week; a week opens on its date (Week 1 = trial, not shown) */
+/* one unit (pack) per subject per week. A week opens 0:00 on its date and closes 23:59 on its last Sunday;
+   after it closes students can only look back (Week 1 = trial, not shown). */
 const WEEKS = [
-  {w: 2, open: '2026-12-16', start: '2026-12-21', term: 'Week 2 · Term 3', units: {math: 'math', sci: 'science', eng: 'english9', bus: 'business'}},
-  {w: 3, open: '2026-12-28', start: '2026-12-28', term: 'Week 3 · Term 3', units: {math: 'math9', sci: 'science2', eng: 'english10', bus: 'business7'}},
-  {w: 4, open: '2027-01-04', start: '2027-01-04', term: 'Week 4 · Term 3 · Midterm 3', mid: true, units: {}}
+  {w: 2, open: '2026-12-16', start: '2026-12-21', close: '2026-12-27', term: 'Week 2 · Term 3', units: {math: 'math', sci: 'science', eng: 'english9', bus: 'business'}},
+  {w: 3, open: '2026-12-28', start: '2026-12-28', close: '2027-01-03', term: 'Week 3 · Term 3', units: {math: 'math9', sci: 'science2', eng: 'english10', bus: 'business7'}},
+  {w: 4, open: '2027-01-04', start: '2027-01-04', close: '2027-01-10', term: 'Week 4 · Term 3 · Midterm 3', mid: true, units: {}}
 ];
-/* coursework (CAT) columns: every 2 weeks = 1 column per subject; Week 2 alone = CAT 1 */
+/* coursework (CAT) columns: every 2 weeks = 1 column per subject; Week 2 alone = CAT 1, Weeks 3 + 4 = CAT 2 */
 const CATS = [
   {n: 1, weeks: [2], from: '2026-12-16', to: '2026-12-27'},
   {n: 2, weeks: [3, 4], from: '2026-12-28', to: '2027-01-10'}
 ];
+const MAXT = 3, BONUS = 10, BONUS_DAYS = 7, LRN_WARN = 50, ACC_WARN = 60;
 const DAY = 86400000;
 const today = () => new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Ho_Chi_Minh'}).format(new Date());
 const dnum = s => Math.round(new Date(s + 'T00:00:00Z').getTime() / DAY);
@@ -1422,39 +1424,76 @@ const bi = (en, v) => vi() ? v : en;
 const $a = s => document.querySelector('#arena ' + s);
 const isTest = () => /\(test\)/i.test(R.name || '');
 const wOpen = W => isTest() || today() >= W.open;
+const wClosed = W => !!W && !isTest() && today() > W.close;
 const openWeeks = () => WEEKS.filter(wOpen);
 const curWeekIdx = () => { let k = 0; WEEKS.forEach((W, i) => { if (today() >= W.open) k = i; }); return k; };
 const weekOfPk = pk => WEEKS.find(W => Object.values(W.units).includes(pk));
-let selW = curWeekIdx(), page = 'home', curPk = null, curB = 0, mockMode = 'p', boardCache = null, boardAt = 0, timerT = null;
+const pkClosed = pk => wClosed(weekOfPk(pk));
+let selW = curWeekIdx(), page = 'home', curPk = null, curB = 0, mockMode = 'p', boardCache = null, boardAt = 0, timerT = null, testKind = 'mk';
 
-/* ---------- data helpers ---------- */
-const unitQs = pk => { const U = UNITS[pk]; return U ? U.branches.flatMap(b => b.q).concat(U.mock) : []; };
+/* ---------- the 3 tasks of a unit (works on the active pack: call useUnit first) ---------- */
+function ansF(key) {   /* first-try result of a question in the current attempt: 1, 0, a fraction, or null if not answered */
+  const st = S.ans[key]; if (!st) return null;
+  if (st.f !== undefined) return st.f ? 1 : 0;
+  if (st.r) { const q = QALL[key.split(':').pop()]; const n = q ? (q.rows || q.items).en.length : 0; const fs = Object.values(st.r).filter(x => x.f !== undefined); return n && fs.length === n ? fs.filter(x => x.f).length / n : null; }
+  return null;
+}
+const quizIds = pk => UNITS[pk].branches.flatMap(b => b.q).filter(id => QALL[id] && QALL[id].type !== 'struct');
+function quizInfo(pk) {
+  const ids = quizIds(pk), qz = S.qz || {}; let ans = 0, cor = 0;
+  ids.forEach(id => { const f = ansF(id); if (f != null) { ans++; cor += f; } });
+  const n = ids.length, arch = qz.tries || 0, cur = n ? cor / n : 0;
+  return {n, ans, cor, arch, attempt: arch + 1, cur, pct: Math.max(qz.best || 0, cur), bestN: Math.round(Math.max(qz.best || 0, cur) * n), done: arch > 0 || ans === n, full: ans === n, canRedo: ans === n && arch + 1 < MAXT, learned: Math.max(n ? ans / n : 0, arch > 0 ? 1 : 0)};
+}
+function mockInfo(pk) {
+  const ids = UNITS[pk].mock.filter(id => QALL[id]), mk = S.mock || {}, n = ids.length;
+  let ans = 0, cor = 0; ids.forEach(id => { const H = S.h[id]; if (H && H.f !== null && H.f !== undefined) { ans++; cor += H.f; } });
+  const tries = mk.tries || 0, best = Math.max(cor, mk.bestN || 0);
+  return {n, ans, cor, tries, bestN: best, pct: n ? best / n : 0, done: tries > 0 || ans === n, learned: Math.max(n ? ans / n : 0, tries ? 1 : 0)};
+}
+function utInfo(pk) {
+  const U = UNITS[pk];
+  if (UTEST[pk]) { const r = S.utest || {}, of = r.of || U.utOf || 1, tries = r.tries || (r.done ? 1 : 0); return {n: of, tries, bestN: r.best || 0, pct: (r.best || 0) / of, done: tries > 0, learned: tries ? 1 : 0, esl: true}; }
+  const ids = (U.ut || []).filter(id => QALL[id]), r = S.uts || {}, n = ids.length || 1, tries = r.tries || 0;
+  return {n, tries, bestN: r.bestN || 0, pct: (r.bestN || 0) / n, done: tries > 0, learned: tries ? 1 : 0};
+}
+function unitTaskStats(pk) {
+  const T = [quizInfo(pk), mockInfo(pk), utInfo(pk)];
+  const answered = T[0].ans + T[1].ans + (T[2].tries ? T[2].n : 0), correct = T[0].cor + T[1].cor + (T[2].tries ? T[2].bestN : 0);
+  return {w: Math.round(T.reduce((a, t) => a + t.pct, 0) / 3 * 100), l: Math.round(T.reduce((a, t) => a + t.learned, 0) / 3 * 100), a: answered ? Math.round(correct / answered * 100) : null,
+    st: Math.round(T[0].bestN + T[1].bestN + T[2].bestN) + 5 * T.filter(t => t.done).length, t: T.map(t => Math.round(t.pct * 100))};
+}
+function taskList(pk) {
+  const q = quizInfo(pk), m = mockInfo(pk), u = utInfo(pk);
+  return [Object.assign(q, {name: bi('Theory quiz', 'Quiz lý thuyết'), used: q.ans || q.arch ? Math.min(MAXT, q.attempt - (q.ans ? 0 : 1)) : 0}),
+          Object.assign(m, {name: 'Mock test', used: m.tries}),
+          Object.assign(u, {name: 'Unit test', used: u.tries})];
+}
+/* ---------- week scores, bonus, CAT ---------- */
 const statOf = (st, pk) => (st || {})[pk] || {};
-const uPct = (st, pk) => statOf(st, pk).up || 0;     /* % of unit questions answered */
-const uSc = (st, pk) => statOf(st, pk).u || 0;       /* % correct first try, out of all unit questions */
-const weekSubjPct = (W, sid, st) => W.units[sid] ? uPct(st || R.stats, W.units[sid]) : 0;
-const weekPct = (W, st) => { const s = SUBJ.filter(x => W.units[x.id]); return s.length ? Math.round(s.reduce((a, x) => a + weekSubjPct(W, x.id, st), 0) / s.length) : 0; };
+const wdIn = (W, wd) => new Set((wd || []).filter(d => d >= W.open && d <= W.close)).size;
+const hasBonus = (W, wd) => wdIn(W, wd) >= BONUS_DAYS;
+const subjWeek = (W, sid, st, wd) => { const pk = W.units[sid]; if (!pk) return null; const s = statOf(st, pk); return Math.min(100, (s.w || 0) + (hasBonus(W, wd) ? BONUS : 0)); };
+const weekAgg = (W, st, k) => { const s = SUBJ.filter(x => W.units[x.id]); if (!s.length) return 0; const v = s.map(x => statOf(st, W.units[x.id])[k]).filter(v => v != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / (k === 'a' ? v.length : s.length)) : (k === 'a' ? null : 0); };
+const weekLearned = (W, st) => weekAgg(W, st || R.stats, 'l');
+const weekPct = (W, st) => weekLearned(W, st);
+const weekSubjPct = (W, sid, st) => W.units[sid] ? (statOf(st || R.stats, W.units[sid]).l || 0) : 0;
+const weekStars = (W, st) => SUBJ.reduce((a, x) => a + (W.units[x.id] ? (statOf(st, W.units[x.id]).st || 0) : 0), 0);
 const allXP = () => PACK_KEYS.reduce((a, k) => a + ((R.subj[PACKS[k].store] || {}).xp || 0), 0);
 const lvl = () => Math.floor(allXP() / 300) + 1;
 function streak(days) { const set = new Set(days || []); let n = 0, d = dnum(today()); if (!set.has(today())) d--; while (set.has(dstr(d))) { n++; d--; } return n; }
-function catBonus(C, days) {
-  const len = dnum(C.to) - dnum(C.from) + 1, elapsed = Math.max(0, Math.min(len, dnum(today()) - dnum(C.from) + 1));
-  if (!elapsed) return {bonus: 0, n: 0, elapsed, len};
-  const n = (days || []).filter(d => d >= C.from && d <= C.to).length;
-  return {bonus: Math.min(1, n / elapsed), n, elapsed, len};
-}
-function catMark(C, st, days, sid) {
+const catOfWeek = W => CATS.find(C => C.weeks.includes(W.w));
+function catMark(C, st, wd, sid) {
   const ws = WEEKS.filter(W => C.weeks.includes(W.w) && W.units[sid] && today() >= W.open);
-  const started = today() >= C.from;
-  if (!started || !ws.length) return {mark: null, avg: 0, bonus: 0, started, n: 0};
-  const avg = ws.reduce((a, W) => a + uSc(st, W.units[sid]), 0) / ws.length, b = catBonus(C, days);
-  return {avg, bonus: b.bonus, mark: Math.min(10, avg / 10 + b.bonus), started, n: ws.length, part: ws.length < WEEKS.filter(W => C.weeks.includes(W.w)).length};
+  if (!ws.length) return {mark: null, avg: 0, part: false, n: 0};
+  const vals = ws.map(W => subjWeek(W, sid, st, wd)), avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  return {avg, mark: avg / 10, n: ws.length, vals, part: ws.length < C.weeks.length};
 }
 const band = v => v == null ? 'na' : v >= 8 ? 'a' : v >= 6.5 ? 'b' : v >= 5 ? 'c' : 'd';
 const markPill = v => `<span class="mark ${band(v)}">${v == null ? '—' : v.toFixed(1)}</span>`;
 function refreshStats() {
   const cur = BC.P && BC.P.key, grp = Object.assign({}, R.grp || {}); let ch = false;
-  PACK_KEYS.forEach(k => { if (R.subj[PACKS[k].store]) { activate(k); const st = subjStats(); const o = R.stats[k] || {}; if (st.u !== o.u || st.up !== o.up || st.sc !== o.sc) ch = true; R.stats[k] = st; } });
+  PACK_KEYS.forEach(k => { if (R.subj[PACKS[k].store]) { activate(k); const st = subjStats(); const o = R.stats[k] || {}; if (st.w !== o.w || st.l !== o.l || st.a !== o.a || st.st !== o.st) ch = true; R.stats[k] = st; } });
   if (cur) activate(cur);
   R.grp = grp;
   return ch;
@@ -1464,14 +1503,16 @@ function markDay() {
   const ch = refreshStats();
   if (!R.days.includes(t)) { R.days.push(t); R.days = R.days.slice(-120); save(); } else if (ch) save();
 }
+/* a work day = a day the student actually answered something (logging in alone does not count) */
+function markWork() { const t = today(); R.wd = R.wd || []; if (!R.wd.includes(t)) { R.wd.push(t); R.wd = R.wd.slice(-120); } }
 /* open a unit: all of its questions become available to the question engine */
 function useUnit(pk) {
   if (!BC.P || BC.P.key !== pk) activate(pk);
   QBY = Object.assign({}, QALL);
 }
 const qDone = id => { const H = S.h[id]; return !!(H && H.f !== null && H.f !== undefined) || !!(QALL[id] && QALL[id].type === 'struct' && (S.ans[id] || {}).done); };
-function brStat(b) { const ids = b.q.filter(id => QALL[id]); const n = ids.filter(qDone).length, f = ids.reduce((a, id) => a + ((S.h[id] && S.h[id].f) || 0), 0); return {n, of: ids.length, sc: ids.length ? Math.round(f / ids.length * 100) : 0, done: n === ids.length}; }
-const unitBrDone = pk => UNITS[pk].branches.every(b => brStat(b).done);
+function brStat(b) { const ids = b.q.filter(id => QALL[id] && QALL[id].type !== 'struct'); let n = 0, f = 0; ids.forEach(id => { const v = ansF(id); if (v != null) { n++; f += v; } }); return {n, of: ids.length, sc: ids.length ? Math.round(f / ids.length * 100) : 0, done: n === ids.length}; }
+const unitBrDone = pk => quizInfo(pk).done;
 
 /* ---------- shell ---------- */
 const NAV = [['home', 'Home', 'Trang chủ', 'home'], ['chal', 'Weekly challenges', 'Thử thách tuần', 'cal'], ['board', 'Leaderboard · CAT', 'Xếp hạng · Điểm TX', 'trophy'], ['prog', 'My progress', 'Tiến độ của tôi', 'chart'], ['rew', 'Rewards', 'Phần thưởng', 'gift'], ['guide', 'Roadmap', 'Lộ trình', 'book']];
@@ -1498,20 +1539,20 @@ async function loadBoard(force) {
   try { boardCache = await gcall('getBoard') || []; boardAt = Date.now(); } catch (e) { boardCache = boardCache || []; }
   return boardCache;
 }
-function boardRows() {
-  let rows = (boardCache || []).filter(r => r.name === R.name || !/\(test\)/i.test(r.name)).map(r => r.name === R.name ? Object.assign({}, r, {stats: Object.assign({}, r.stats, R.stats), days: R.days || [], last: new Date().toISOString(), xp: Math.max(r.xp || 0, allXP())}) : r);
-  if (R.name && !rows.some(r => r.name === R.name)) rows.push({name: R.name, stats: R.stats, days: R.days || [], last: new Date().toISOString(), xp: allXP()});
-  const ow = openWeeks().filter(W => Object.keys(W.units).length);
-  return rows.map(r => { const st = r.stats || {}; const pks = ow.flatMap(W => Object.values(W.units));
-    const sc = pks.length ? Math.round(pks.reduce((a, pk) => a + uSc(st, pk), 0) / pks.length) : 0, done = pks.length ? Math.round(pks.reduce((a, pk) => a + uPct(st, pk), 0) / pks.length) : 0;
-    return Object.assign({}, r, {sc, done, str: streak(r.days), cats: CATS.map(C => SUBJ.map(s => catMark(C, st, r.days, s.id)))}); })
-    .sort((a, b) => b.sc - a.sc || b.done - a.done || (b.xp || 0) - (a.xp || 0));
+function boardRows(W) {
+  W = W || WEEKS[selW];
+  let rows = (boardCache || []).filter(r => r.name === R.name || !/\(test\)/i.test(r.name)).map(r => r.name === R.name ? Object.assign({}, r, {stats: Object.assign({}, r.stats, R.stats), days: R.days || [], wd: R.wd || [], last: new Date().toISOString(), xp: Math.max(r.xp || 0, allXP())}) : r);
+  if (R.name && !rows.some(r => r.name === R.name)) rows.push({name: R.name, stats: R.stats, days: R.days || [], wd: R.wd || [], last: new Date().toISOString(), xp: allXP()});
+  return rows.map(r => { const st = r.stats || {};
+    return Object.assign({}, r, {l: weekLearned(W, st), a: weekAgg(W, st, 'a'), stars: weekStars(W, st), str: streak(r.days), bonus: hasBonus(W, r.wd), wdn: wdIn(W, r.wd),
+      cats: CATS.map(C => SUBJ.map(s => catMark(C, st, r.wd, s.id)))}); })
+    .sort((a, b) => b.l - a.l || (b.a || 0) - (a.a || 0) || b.stars - a.stars);
 }
 function sideBoxHtml() {
-  const B = boardRows(), me = B.find(r => r.name === R.name);
-  const top = B.slice(0, 5).map((r, i) => `<li class="${r.name === R.name ? 'mine' : ''}"><b>${i + 1}</b><span>${esc(r.name)}</span><em>${r.sc}%</em></li>`).join('');
-  const myCat = me ? CATS.map(C => `<div class="sc"><small>CAT ${C.n}</small>${SUBJ.map((s, j) => `<span title="${s.name}" style="--c:${s.col}">${s.name.slice(0, 3)} ${markPill(me.cats[C.n - 1][j].mark)}</span>`).join('')}</div>`).join('') : '';
-  return `<h4>${ICON.trophy}${bi('Leaderboard', 'Xếp hạng')}</h4><ol>${top || `<li><span>${bi('Loading…', 'Đang tải…')}</span></li>`}</ol>${me && B.indexOf(me) > 4 ? `<p class="me">#${B.indexOf(me) + 1} ${esc(me.name)} · ${me.sc}%</p>` : ''}<h4>${bi('My CAT marks', 'Điểm TX của em')}</h4>${myCat}<button class="lnk" data-an="board">${bi('See all', 'Xem tất cả')} →</button>`;
+  const W = WEEKS[selW], B = boardRows(W), me = B.find(r => r.name === R.name), C = catOfWeek(W);
+  const top = B.slice(0, 5).map((r, i) => `<li class="${r.name === R.name ? 'mine' : ''}"><b>${i + 1}</b><span>${esc(r.name)}</span><em>${r.l}%</em></li>`).join('');
+  const myCat = me && C ? `<div class="sc"><small>CAT ${C.n}</small>${SUBJ.map((s, j) => `<span title="${s.name}" style="--c:${s.col}">${s.name.slice(0, 3)} ${markPill(me.cats[C.n - 1][j].mark)}</span>`).join('')}</div>` : '';
+  return `<h4>${ICON.trophy}${bi('Leaderboard', 'Xếp hạng')} · Week ${W.w}</h4><ol>${top || `<li><span>${bi('Loading…', 'Đang tải…')}</span></li>`}</ol>${me && B.indexOf(me) > 4 ? `<p class="me">#${B.indexOf(me) + 1} ${esc(me.name)} · ${me.l}%</p>` : ''}<h4>${bi('My CAT marks', 'Điểm TX của em')}</h4>${myCat}<button class="lnk" data-an="board">${bi('See all', 'Xem tất cả')} →</button>`;
 }
 
 /* ---------- login ---------- */
@@ -1527,20 +1568,28 @@ function drawLogin() {
 }
 
 /* ---------- home ---------- */
+const bb = (en, v) => `<span class="bb">${vi() ? v : en}<span class="bb2">${vi() ? en : v}</span></span>`;   /* both languages */
 function catNote() {
-  return `<div class="cwbox"><b class="r">${bi('Coursework (CAT) marks: every 2 weeks = 1 mark out of 10 for each subject.', 'Điểm thường xuyên (CAT): mỗi 2 tuần = 1 cột điểm (thang 10) cho mỗi môn.')}</b> ${bi('<b>CAT 1</b> = Week 2 · <b>CAT 2</b> = average of Weeks 3 and 4. Mark = % of the unit’s questions you got right the first time (theory quizzes + mock test + ESL unit test (best of 3 tries); questions not done count as wrong) <b>+ up to 1 point (10%) for logging in every day</b> in that period.', '<b>CAT 1</b> = Tuần 2 · <b>CAT 2</b> = trung bình Tuần 3 và Tuần 4. Điểm = % câu đúng ngay lần đầu trên tổng số câu của unit (quiz lý thuyết + mock test + unit test tiếng Anh (điểm cao nhất trong 3 lần); câu chưa làm tính là sai) <b>+ tối đa 1 điểm (10%) nếu em vào học mỗi ngày</b> trong giai đoạn đó.')}</div>`;
+  return `<div class="cwbox rules"><b class="r">${bb('Weekly rules and marks', 'Quy định tuần và điểm')}</b><ul class="r">
+   <li>${bb('Each week opens at 0:00 on Monday and closes at 23:59 on Sunday. After it closes you can only look back.', 'Mỗi tuần mở 0:00 thứ Hai, đóng 23:59 Chủ nhật. Sau khi đóng chỉ được xem lại.')}</li>
+   <li>${bb('Each task (theory quiz, mock test, unit test) can be done up to 3 times – your best score counts.', 'Mỗi nhiệm vụ (quiz lý thuyết, mock test, unit test) làm tối đa 3 lần, lấy điểm cao nhất.')}</li>
+   <li>${bb('Week score = average of the best scores of the 3 tasks.', 'Điểm tuần = trung bình điểm cao nhất của 3 nhiệm vụ.')}</li>
+   <li>${bb('Bonus +10% (max 100%) if you do work on 7 different days in the week. Only logging in does not count.', 'Thưởng +10% (tối đa 100%) nếu em làm bài đủ 7 ngày khác nhau trong tuần. Chỉ đăng nhập mà không làm thì không tính.')}</li>
+   <li>${bb('Coursework (CAT): every 2 weeks = 1 column, marked out of 10 [Column 1 = Week 2, Column 2 = Weeks 3 + 4].', 'Điểm thường xuyên CAT: cứ 2 tuần 1 cột, thang điểm 10 [Cột 1 = Tuần 2, Cột 2 = Tuần 3 + 4].')}</li></ul></div>`;
 }
-function weekRange(W) { return dmy(W.start) + ' – ' + dmy(dstr(dnum(W.start) + 6)); }
+function weekRange(W) { return dmy(W.open) + ' – ' + dmy(W.close); }
 function drawHome() {
   const W = WEEKS[selW], open = wOpen(W);
   const plates = SUBJ.map(s => { const [x, y] = PLATES[s.id]; return `<button class="plate" data-as="${s.id}" style="left:${x}%;top:${y}%;background:${s.col}"><b>${s.name}</b><small>IGCSE (${s.code}) · ${weekSubjPct(W, s.id)}%</small></button>`; }).join('');
   const isles = SUBJ.map(s => `<button class="isle" data-as="${s.id}" style="background:${s.col}">${mascot(s.id, 48)}<span><b>${s.name}</b><small>IGCSE ${s.code} · ${weekSubjPct(W, s.id)}%</small></span></button>`).join('');
-  const nodes = WEEKS.map((X, i) => { const o = wOpen(X), p = weekPct(X), st = !o ? 'locked' : p >= 100 ? 'done' : X.mid ? 'mid' : 'open';
+  const nodes = WEEKS.map((X, i) => { const o = wOpen(X), p = weekPct(X), st = !o ? 'locked' : wClosed(X) ? 'done' : p >= 100 ? 'done' : X.mid ? 'mid' : 'open';
     return `<button class="node ${st}${i === selW ? ' cur' : ''}" data-aw="${i}">Week ${X.w}${!o ? ICON.lock : i === selW ? ICON.play : p >= 100 ? ICON.check : ''}<small>${ddmm(X.open)}</small>${X.mid ? '<em>MIDTERM</em>' : ''}</button>`; }).join('');
-  const units = SUBJ.map(s => { const pk = W.units[s.id]; if (!pk || !PACKS[pk]) return ''; const P = PACKS[pk], p = uPct(R.stats, pk);
-    return `<button class="ubtn" data-au="${pk}" style="--c:${s.col}">${mascot(s.id, 40)}<span><b>${s.name} · ${esc(tx(P.c6.label))}</b><small>${esc(tx(P.c6.title))}</small><i class="abar"><i style="width:${p}%"></i></i></span><em>${p}%</em></button>`; }).join('');
+  const units = SUBJ.map(s => { const pk = W.units[s.id]; if (!pk || !PACKS[pk]) return ''; const P = PACKS[pk], p = weekSubjPct(W, s.id), sc = subjWeek(W, s.id, R.stats, R.wd);
+    return `<button class="ubtn" data-au="${pk}" style="--c:${s.col}">${mascot(s.id, 40)}<span><b>${s.name} · ${esc(tx(P.c6.label))}</b><small>${esc(tx(P.c6.title))}</small><i class="abar"><i style="width:${p}%"></i></i><small>${bi('Learned', 'Đã học')} ${p}% · ${bi('Week score', 'Điểm tuần')} ${sc}%</small></span><em>${sc}%</em></button>`; }).join('');
+  const wdn = wdIn(W, R.wd), closedNote = wClosed(W) ? `<p class="closed">🔒 ${bi('This week closed on ' + dmy(W.close) + ' at 23:59 – you can only look back now.', 'Tuần này đã đóng lúc 23:59 ngày ' + dmy(W.close) + ' – giờ em chỉ được xem lại.')}</p>` : '';
+  const bonusNote = open && units ? `<p class="note">${bi('Work days this week', 'Số ngày làm bài tuần này')}: <b>${wdn}/${BONUS_DAYS}</b> ${hasBonus(W, R.wd) ? '· ✅ +10%' : bi('(7 days → +10%)', '(đủ 7 ngày → +10%)')}</p>` : '';
   const done = open && Object.keys(W.units).length && weekPct(W) >= 100, claimed = (R.chest || {})['w' + W.w];
-  const body = !open ? `<p class="note">${ICON.lock} ${bi('This week opens on ' + dmy(W.open) + '.', 'Tuần này mở vào ' + dmy(W.open) + '.')}</p>` : !units ? `<p class="note">${bi('Midterm 3 revision content is coming soon – your teacher will open it here.', 'Nội dung ôn giữa kỳ 3 sẽ được cập nhật sớm – cô sẽ mở ở đây.')}</p>` : `<p class="note">${bi('Each unit: study every theory branch and finish its quiz, then take the mock test (practice or test mode).', 'Mỗi unit: học từng nhánh lý thuyết và làm xong quiz, sau đó làm mock test (chế độ luyện tập hoặc kiểm tra).')}</p><div class="ulist">${units}</div>`;
+  const body = !open ? `<p class="note">${ICON.lock} ${bi('This week opens on ' + dmy(W.open) + '.', 'Tuần này mở vào ' + dmy(W.open) + '.')}</p>` : !units ? `<p class="note">${bi('Midterm 3 revision content is coming soon – your teacher will open it here.', 'Nội dung ôn giữa kỳ 3 sẽ được cập nhật sớm – cô sẽ mở ở đây.')}</p>` : `${closedNote}<p class="note">${bi('Each unit has 3 tasks: 1 theory quiz · 2 mock test · 3 unit test.', 'Mỗi unit có 3 nhiệm vụ: 1 quiz lý thuyết · 2 mock test · 3 unit test.')}</p>${bonusNote}<div class="ulist">${units}</div>`;
   shell(`<div class="banner"><span class="cls">${CLASS}</span><b>IGCSE Learning Arena</b></div>
   <div class="scene">${SCENE}${plates}</div><div class="isles">${isles}</div>
   <div class="path">${nodes}</div>
@@ -1567,11 +1616,9 @@ function drawChal() {
   const tabs = WEEKS.map((X, i) => `<button class="tab${i === selW ? ' on' : ''}" data-aw2="${i}" style="${i === selW ? 'background:var(--navy)' : ''}">${wOpen(X) ? '' : '🔒 '}Week ${X.w}${X.mid ? ' · Midterm' : ''}</button>`).join('');
   const cur = BC.P && BC.P.key;
   const blocks = !open ? `<div class="card"><p class="note">${ICON.lock} ${bi('Opens on ' + dmy(W.open) + '.', 'Mở vào ' + dmy(W.open) + '.')}</p></div>` : SUBJ.map(s => { const pk = W.units[s.id]; if (!pk || !PACKS[pk]) return '';
-    useUnit(pk); const U = UNITS[pk], P = PACKS[pk], p = uPct(R.stats, pk);
-    const brs = U.branches.map((b, i) => { const t = brStat(b); return `<span class="${t.done ? 'ok' : ''}">${t.done ? '✓ ' : ''}${esc(b.no)} ${esc(bi(b.en, b.vi))} · ${t.n}/${t.of}</span>`; }).join('');
-    const mk = (S.mock || {});
+    useUnit(pk); const P = PACKS[pk], p = weekSubjPct(W, s.id), T = taskList(pk);
     return `<div class="card" style="margin-bottom:12px;border-top:6px solid ${s.col}"><div class="row">${mascot(s.id, 52)}<h3>${s.name} · ${esc(tx(P.c6.label))}: ${esc(tx(P.c6.title))} <span class="note">IGCSE ${s.code}</span></h3></div>
-     <div class="task" style="--c:${s.col}"><div><span class="asub">${bi('Theory branches + quizzes', 'Nhánh lý thuyết + quiz')}</span><div class="mlist">${brs}<span class="${mk.best != null ? 'ok' : ''}">${mk.best != null ? '✓ ' : ''}${bi('Mock test', 'Mock test')}${mk.best != null ? ' · ' + mk.best + '%' : ''}</span></div></div><button class="btn navy" data-au="${pk}">${p >= 100 ? bi('Review', 'Xem lại') : p ? bi('Continue', 'Tiếp tục') : bi('Start', 'Bắt đầu')}</button><div class="abar"><i style="width:${p}%"></i></div></div></div>`; }).join('') || `<div class="card"><p class="note">${bi('Midterm 3 revision content is coming soon.', 'Nội dung ôn giữa kỳ 3 sẽ được cập nhật sớm.')}</p></div>`;
+     <div class="task" style="--c:${s.col}"><div><span class="asub">${bi('3 tasks · up to 3 tries each · best score counts', '3 nhiệm vụ · mỗi nhiệm vụ tối đa 3 lần · lấy điểm cao nhất')}</span><div class="mlist">${T.map(t => `<span class="${t.done ? 'ok' : ''}">${t.done ? '✓ ' : ''}${t.name} · ${Math.round(t.pct * 100)}% · ${bi('try', 'lần')} ${t.used}/${MAXT}</span>`).join('')}</div></div><button class="btn navy" data-au="${pk}">${wClosed(W) ? bi('Look back', 'Xem lại') : p >= 100 ? bi('Review', 'Xem lại') : p ? bi('Continue', 'Tiếp tục') : bi('Start', 'Bắt đầu')}</button><div class="abar"><i style="width:${p}%"></i></div></div><p class="note">${bi('Week score', 'Điểm tuần')}: <b>${subjWeek(W, s.id, R.stats, R.wd)}%</b></p></div>`; }).join('') || `<div class="card"><p class="note">${bi('Midterm 3 revision content is coming soon.', 'Nội dung ôn giữa kỳ 3 sẽ được cập nhật sớm.')}</p></div>`;
   if (cur && PACKS[cur]) activate(cur);
   shell(`<h2>Week ${W.w} ${bi('challenges', '– thử thách')}</h2><p class="note">${W.term} · ${weekRange(W)}</p><div class="tabs">${tabs}</div>${catNote()}${blocks}`);
 }
@@ -1579,21 +1626,31 @@ function drawChal() {
 /* ---------- unit page ---------- */
 function unitHead(pk, sub) {
   const P = PACKS[pk], s = SUBJ.find(x => weekOfPk(pk) && weekOfPk(pk).units[x.id] === pk) || SUBJ[0], W = weekOfPk(pk);
-  return `<div class="uhead" style="--c:${s.col}">${mascot(s.id, 64)}<div><span class="crumb"><a href="#" data-an="chal">Week ${W ? W.w : ''}</a> › ${s.name}</span><h2>${esc(tx(P.c6.label))}: ${esc(tx(P.c6.title))}</h2><span class="note">${esc(P.c6.pages || '')}${sub ? ' · ' + sub : ''}</span></div></div>`;
+  return `<div class="uhead" style="--c:${s.col}">${mascot(s.id, 64)}<div><span class="crumb"><a href="#" data-an="chal">Week ${W ? W.w : ''}</a> › ${s.name}</span><h2>${esc(tx(P.c6.label))}: ${esc(tx(P.c6.title))}</h2><span class="note">${esc(P.c6.pages || '')}${sub ? ' · ' + sub : ''}</span></div></div>${wClosed(W) ? `<p class="closed">🔒 ${bi('Week ' + W.w + ' closed on ' + dmy(W.close) + ' – review only, answers are no longer saved.', 'Tuần ' + W.w + ' đã đóng ngày ' + dmy(W.close) + ' – chỉ xem lại, không ghi điểm nữa.')}</p>` : ''}`;
+}
+function quizCard(pk) {
+  const q = quizInfo(pk);
+  return `<div class="card taskc"><p><b>${bi('Attempt', 'Lần làm')} ${Math.min(q.attempt, MAXT)}/${MAXT}</b> · ${bi('this attempt', 'lần này')}: ${q.ans}/${q.n} ${bi('answered', 'câu đã làm')}, ${Math.round(q.cur * 100)}% ${bi('correct', 'đúng')} · ${bi('best', 'cao nhất')}: <b>${Math.round(q.pct * 100)}%</b></p>
+   ${q.canRedo && !pkClosed(pk) ? `<button class="btn ghost" data-aqr="1">↻ ${bi('Redo the whole quiz (attempt ' + (q.attempt + 1) + '/' + MAXT + ')', 'Làm lại cả quiz (lần ' + (q.attempt + 1) + '/' + MAXT + ')')}</button><p class="note">${bi('Your best attempt is kept.', 'Điểm lần cao nhất được giữ lại.')}</p>` : q.full && q.attempt >= MAXT ? `<p class="note">${bi('No tries left – your best score is kept.', 'Đã hết lượt làm lại – giữ điểm cao nhất.')}</p>` : `<p class="note">${bi('Answer every question in all branches to finish this attempt.', 'Trả lời hết câu hỏi ở mọi nhánh để hoàn thành lần làm này.')}</p>`}</div>`;
 }
 function drawUnit() {
   const pk = curPk; if (!pk || !UNITS[pk]) { page = 'chal'; return drawChal(); }
-  useUnit(pk); const U = UNITS[pk], P = PACKS[pk], s = SUBJ.find(x => x.id === U.sid), allDone = unitBrDone(pk), mk = S.mock || {};
+  useUnit(pk); const U = UNITS[pk], P = PACKS[pk], s = SUBJ.find(x => x.id === U.sid), allDone = unitBrDone(pk), m = mockInfo(pk), W = weekOfPk(pk);
   const obj = P.c6.objectives ? `<details class="card obj"><summary>${bi('Learning intentions', 'Mục tiêu bài học')}</summary><ul>${(P.c6.objectives[L()] || []).map(o => `<li>${o}</li>`).join('')}</ul></details>` : '';
   const cards = U.branches.map((b, i) => { const t = brStat(b);
     return `<button class="brcard ${t.done ? 'done' : t.n ? 'go' : ''}" data-ab="${i}" style="--c:${s.col}"><span class="no">${esc(b.no)}</span><span class="tt"><b>${esc(bi(b.en, b.vi))}</b><small>${bi('Theory + quiz', 'Lý thuyết + quiz')} · ${t.of} ${bi('questions', 'câu')}</small><i class="abar"><i style="width:${Math.round(t.n / t.of * 100)}%"></i></i></span><em>${t.done ? ICON.check : t.n + '/' + t.of}</em></button>`; }).join('');
-  const st = R.stats[pk] || {};
+  R.stats[pk] = subjStats(); const st = R.stats[pk];
   shell(`${unitHead(pk)}
-  <div class="counts" style="margin:10px 0 12px"><div class="count" style="border-color:${s.col};color:${s.col}">${bi('Done', 'Đã làm')}<b>${st.up || 0}%</b></div><div class="count" style="border-color:#e09a00;color:#a86b00">${bi('Correct (1st try)', 'Đúng lần đầu')}<b>${st.u || 0}%</b></div><div class="count" style="border-color:var(--navy);color:var(--navy)">${bi('Mock test', 'Mock test')}<b>${mk.best != null ? mk.best + '%' : '—'}</b></div></div>
-  ${obj}<h3 style="margin:14px 0 8px">${bi('1 · Theory branches', '1 · Các nhánh lý thuyết')}</h3><p class="note">${bi('Read each branch, then finish its quiz (every question must be answered).', 'Đọc từng nhánh rồi làm xong quiz (phải trả lời hết mọi câu).')}</p><div class="brlist">${cards}</div>
-  <h3 style="margin:18px 0 8px">${bi('2 · Mock test (tổng ôn)', '2 · Mock test (tổng ôn)')}</h3>
+  <div class="counts" style="margin:10px 0 12px"><div class="count" style="border-color:${s.col};color:${s.col}">Learned<b>${st.l || 0}%</b></div><div class="count" style="border-color:#e09a00;color:#a86b00">Accuracy<b>${st.a == null ? '—' : st.a + '%'}</b></div><div class="count" style="border-color:var(--navy);color:var(--navy)">${bi('Week score', 'Điểm tuần')}<b>${W ? subjWeek(W, U.sid, R.stats, R.wd) : 0}%</b></div><div class="count" style="border-color:#f5c443;color:#a86b00">⭐ ${bi('Stars', 'Sao')}<b>${st.st || 0}</b></div></div>
+  ${obj}<h3 style="margin:14px 0 8px">${bi('Task 1 · Theory quiz', 'Nhiệm vụ 1 · Quiz lý thuyết')} <span class="note">(${(st.t || [0])[0]}%)</span></h3><p class="note">${bi('Read each branch, then answer its quiz. All branches together = 1 attempt.', 'Đọc từng nhánh rồi làm quiz. Tất cả các nhánh = 1 lần làm.')}</p>${quizCard(pk)}<div class="brlist">${cards}</div>
+  <h3 style="margin:18px 0 8px">${bi('Task 2 · Mock test', 'Nhiệm vụ 2 · Mock test (tổng ôn)')} <span class="note">(${(st.t || [0, 0])[1]}%)</span></h3>
   <div class="card mockc ${allDone || isTest() ? '' : 'locked'}" style="border-top:6px solid ${s.col}"><p>${bi(U.sid === 'eng' ? '15 questions on vocabulary and grammar.' : '15 questions: exam-style (Cambridge paper format) + Coursebook/Workbook.', U.sid === 'eng' ? '15 câu từ vựng và ngữ pháp.' : '15 câu: dạng đề thi (theo format đề Cambridge) + Coursebook/Workbook.')}</p>
-   ${allDone || isTest() ? `<div class="row"><button class="btn" data-am="p">${bi('Practice mode', 'Chế độ luyện tập')}</button><button class="btn navy" data-am="t">${bi('Test mode', 'Chế độ kiểm tra')}</button></div><p class="note">${bi('Practice: bilingual answers, explanations and hints after each question. Test: timed, results at the end, up to 3 tries (best score counts).', 'Luyện tập: đáp án, giải thích và gợi ý song ngữ sau mỗi câu. Kiểm tra: có giờ, xem kết quả cuối bài, tối đa 3 lần (lấy điểm cao nhất).')}${mk.last != null ? ' · ' + bi('Last test', 'Lần gần nhất') + ': ' + mk.last + '% · ' + bi('Best', 'Cao nhất') + ': ' + mk.best + '%' : ''}</p>` : `<p class="note">${ICON.lock} ${bi('Finish all the theory quizzes to unlock the mock test.', 'Hoàn thành mọi quiz lý thuyết để mở mock test.')}</p>`}</div>${utCard(pk)}`);
+   ${allDone || isTest() ? `<div class="row"><button class="btn" data-am="p">${bi('Practice mode', 'Chế độ luyện tập')}</button><button class="btn navy" data-am="t">${bi('Test mode', 'Chế độ kiểm tra')}</button></div><p class="note">${bi('Practice: bilingual answers, explanations and hints after each question. Test: timed, results at the end, up to 3 tries (best score counts).', 'Luyện tập: đáp án, giải thích và gợi ý song ngữ sau mỗi câu. Kiểm tra: có giờ, xem kết quả cuối bài, tối đa 3 lần (lấy điểm cao nhất).')} · ${bi('Test tries', 'Lần kiểm tra')}: ${m.tries}/${MAXT} · ${bi('Best', 'Cao nhất')}: ${m.bestN}/${m.n}</p>` : `<p class="note">${ICON.lock} ${bi('Finish attempt 1 of the theory quiz to unlock the mock test.', 'Làm xong lần 1 của quiz lý thuyết để mở mock test.')}</p>`}</div>
+  ${UTEST[pk] ? utCard(pk) : utCard2(pk)}`);
+}
+function utCard2(pk) {
+  const u = utInfo(pk);
+  return `<h3 style="margin:18px 0 8px">${bi('Task 3 · Unit test', 'Nhiệm vụ 3 · Unit test')} <span class="note">(${Math.round(u.pct * 100)}%)</span></h3><div class="card" style="border-top:6px solid #e0484f"><p>${bi('15 questions · 25 minutes · results at the end. Up to ' + MAXT + ' tries – your best score counts.', '15 câu · 25 phút · xem kết quả cuối bài. Tối đa ' + MAXT + ' lần – lấy điểm cao nhất.')}</p><div class="row"><button class="btn" data-autest="1">${u.tries ? bi('Open the unit test', 'Mở unit test') : bi('Start the unit test', 'Làm unit test')}</button><span class="note">${bi('Tries', 'Số lần')}: <b>${u.tries}/${MAXT}</b> · ${bi('Best', 'Cao nhất')}: <b>${u.bestN}/${u.n}</b></span></div></div>`;
 }
 function termCards(subs) {
   const vs = BC.vocab.filter(v => subs.includes(v.sub)); if (!vs.length) return '';
@@ -1613,10 +1670,12 @@ function drawBranch(keep) {
 const qbarHtml = t => `<span>${t.n}/${t.of} ${bi('answered', 'đã làm')}</span><span class="abar"><i style="width:${Math.round(t.n / t.of * 100)}%"></i></span><span>${bi('Correct 1st try', 'Đúng lần đầu')}: ${t.sc}%</span>${t.done ? `<span class="donechip">✓ ${bi('Branch complete', 'Hoàn thành nhánh')}</span>` : ''}`;
 
 /* ---------- mock test ---------- */
+const tk = U => testKind === 'ut' ? {st: 'uts', ids: (U.ut || []), title: 'Unit test', ut: true} : {st: 'mock', ids: U.mock, title: 'Mock test'};
 function drawMock(keep) {
   const pk = curPk, U = UNITS[pk]; if (!U) { page = 'chal'; return drawChal(); }
-  useUnit(pk); const qs = U.mock.map(id => QBY[id]).filter(Boolean), s = SUBJ.find(x => x.id === U.sid), mk = (S.mock ||= {});
-  const tabs = `<div class="tabs"><button class="tab${mockMode === 'p' ? ' on' : ''}" data-am="p" style="${mockMode === 'p' ? 'background:' + s.col : ''}">${bi('Practice mode', 'Luyện tập')}</button><button class="tab${mockMode === 't' ? ' on' : ''}" data-am="t" style="${mockMode === 't' ? 'background:var(--navy)' : ''}">${bi('Test mode', 'Kiểm tra')}</button></div>`;
+  useUnit(pk); const K = tk(U), qs = K.ids.map(id => QBY[id]).filter(Boolean), s = SUBJ.find(x => x.id === U.sid), mk = (S[K.st] ||= {});
+  if (K.ut) mockMode = 't';
+  const tabs = K.ut ? '' : `<div class="tabs"><button class="tab${mockMode === 'p' ? ' on' : ''}" data-am="p" style="${mockMode === 'p' ? 'background:' + s.col : ''}">${bi('Practice mode', 'Luyện tập')}</button><button class="tab${mockMode === 't' ? ' on' : ''}" data-am="t" style="${mockMode === 't' ? 'background:var(--navy)' : ''}">${bi('Test mode', 'Kiểm tra')}</button></div>`;
   let body = '';
   if (mockMode === 'p') {
     const n = qs.filter(q => qDone(q.id)).length;
@@ -1624,16 +1683,16 @@ function drawMock(keep) {
   } else if (mk.run) {
     body = `<div class="timer" id="atimer"></div><form id="tform" class="tform">${qs.map((q, i) => testItem(q, i)).join('')}<button class="btn" type="submit">${bi('Submit', 'Nộp bài')}</button></form>`;
   } else if (mk.rev) {
-    const r = mk.rev;
-    body = `<div class="card result"><h3>${bi('Result', 'Kết quả')}: ${r.ok}/${r.n} · ${Math.round(r.ok / r.n * 100)}%</h3><p class="note">${bi('Best (counts for CAT)', 'Cao nhất (tính điểm TX)')}: ${mk.best}% · ${bi('Tries', 'Số lần')}: ${mk.tries || 1}/${MOCK_MAX}</p>${(mk.tries || 0) < MOCK_MAX ? `<button class="btn" data-amt="start">${bi('Try again', 'Làm lại')} (${bi('try', 'lần')} ${(mk.tries || 0) + 1}/${MOCK_MAX})</button>` : `<p class="note">${bi('No tries left – your best score is kept. You can still use practice mode.', 'Đã hết lượt kiểm tra – giữ điểm cao nhất. Em vẫn có thể ôn ở chế độ luyện tập.')}</p>`}</div>
+    const r = mk.rev; const MOCK_MAX = MAXT;
+    body = `<div class="card result"><h3>${bi('Result', 'Kết quả')}: ${r.ok}/${r.n} · ${Math.round(r.ok / r.n * 100)}%</h3><p class="note">${bi('Best (counts for CAT)', 'Cao nhất (tính điểm TX)')}: ${mk.best}% · ${bi('Tries', 'Số lần')}: ${mk.tries || 1}/${MOCK_MAX}</p>${(mk.tries || 0) < MOCK_MAX ? `<button class="btn" data-amt="start">${bi('Try again', 'Làm lại')} (${bi('try', 'lần')} ${(mk.tries || 0) + 1}/${MOCK_MAX})</button>` : `<p class="note">${bi('No tries left – your best score is kept.', 'Đã hết lượt – giữ điểm cao nhất.')}${K.ut ? '' : ' ' + bi('You can still use practice mode.', 'Em vẫn có thể ôn ở chế độ luyện tập.')}</p>`}</div>
      ${qs.map((q, i) => `<article class="q ${r.res[q.id] ? 'ok' : ''}"><div class="stem"><b>${i + 1}.</b> ${qt(q).q}</div><p class="yours">${bi('Your answer', 'Em trả lời')}: <b>${esc(r.give[q.id] || '—')}</b> ${r.res[q.id] ? '✅' : '❌'}</p>${fbFull(q, r.res[q.id], true)}</article>`).join('')}`;
   } else {
-    body = `<div class="card"><h3>${bi('Test mode', 'Chế độ kiểm tra')}</h3><p>${bi(qs.length + ' questions · 25 minutes · no answers until you submit. Up to ' + MOCK_MAX + ' tries – your best score counts towards your CAT mark.', qs.length + ' câu · 25 phút · không hiện đáp án cho đến khi nộp. Được làm tối đa ' + MOCK_MAX + ' lần – lấy điểm cao nhất tính vào điểm TX.')}</p>${(mk.tries || 0) < MOCK_MAX ? `<button class="btn navy" data-amt="start">${bi('Start the test', 'Bắt đầu kiểm tra')} (${bi('try', 'lần')} ${(mk.tries || 0) + 1}/${MOCK_MAX})</button>` : `<p class="note">${bi('No tries left.', 'Đã hết lượt kiểm tra.')}</p>`}${mk.best != null ? `<p class="note">${bi('Best', 'Cao nhất')}: ${mk.best}%</p>` : ''}</div>`;
+    const MOCK_MAX = MAXT;
+    body = `<div class="card"><h3>${K.ut ? 'Unit test' : bi('Test mode', 'Chế độ kiểm tra')}</h3><p>${bi(qs.length + ' questions · 25 minutes · no answers until you submit. Up to ' + MOCK_MAX + ' tries – your best score counts towards your CAT mark.', qs.length + ' câu · 25 phút · không hiện đáp án cho đến khi nộp. Được làm tối đa ' + MOCK_MAX + ' lần – lấy điểm cao nhất tính vào điểm TX.')}</p>${(mk.tries || 0) < MOCK_MAX ? `<button class="btn navy" data-amt="start">${bi('Start the test', 'Bắt đầu kiểm tra')} (${bi('try', 'lần')} ${(mk.tries || 0) + 1}/${MOCK_MAX})</button>` : `<p class="note">${bi('No tries left.', 'Đã hết lượt kiểm tra.')}</p>`}${mk.best != null ? `<p class="note">${bi('Best', 'Cao nhất')}: ${mk.bestN}/${qs.length} (${mk.best}%)</p>` : ''}</div>`;
   }
-  shell(`${unitHead(pk, bi('Mock test', 'Mock test'))}${tabs}${body}<div class="row brnav"><button class="btn ghost" data-au="${pk}">${bi('Unit menu', 'Về unit')}</button></div>`, keep);
+  shell(`${unitHead(pk, K.title)}${tabs}${body}<div class="row brnav"><button class="btn ghost" data-au="${pk}">${bi('Unit menu', 'Về unit')}</button></div>`, keep);
   if (mockMode === 't' && mk.run) runTimer();
 }
-const MOCK_MAX = 3;
 function testItem(q, i) {
   const Q = qt(q), name = 'tq-' + q.id;
   let body = '';
@@ -1644,25 +1703,26 @@ function testItem(q, i) {
 }
 function runTimer() {
   clearInterval(timerT);
-  const tick = () => { const mk = S.mock || {}, el = $a('#atimer'); if (!mk.run || !el) { clearInterval(timerT); return; }
+  const tick = () => { const mk = S[tk(UNITS[curPk] || {}).st] || {}, el = $a('#atimer'); if (!mk.run || !el) { clearInterval(timerT); return; }
     const left = Math.max(0, mk.run.end - Date.now()), m = Math.floor(left / 60000), s = Math.floor(left % 60000 / 1000);
     el.textContent = '⏱ ' + m + ':' + String(s).padStart(2, '0'); el.classList.toggle('low', left < 120000);
     if (!left) { clearInterval(timerT); submitTest(); } };
   tick(); timerT = setInterval(tick, 1000);
 }
 function submitTest() {
-  const U = UNITS[curPk], f = $a('#tform'), mk = S.mock || {}; if (!U || !mk.run) return;
+  const U = UNITS[curPk], f = $a('#tform'); if (!U) return; const K = tk(U), mk = S[K.st] || {}; if (!mk.run) return;
   const res = {}, give = {}; let ok = 0;
-  U.mock.forEach(id => { const q = QBY[id]; if (!q) return; const name = 'tq-' + id, Q = qt(q); let good = false, g = '';
+  K.ids.forEach(id => { const q = QBY[id]; if (!q) return; const name = 'tq-' + id, Q = qt(q); let good = false, g = '';
     if (q.type === 'mcq' || q.type === 'tf') { const c = f && f.querySelector(`input[name="${name}"]:checked`); if (c) { g = String.fromCharCode(65 + +c.value) + '. ' + Q.o[+c.value].replace(/<[^>]+>/g, ''); good = +c.value === q.ans; } }
     else if (q.type === 'multi') { const c = f ? [...f.querySelectorAll(`input[name="${name}"]:checked`)].map(x => +x.value) : []; g = c.map(j => String.fromCharCode(65 + j)).join(', '); good = c.length === q.ans.length && q.ans.every(j => c.includes(j)); }
     else { const v = ((f && f.querySelector(`input[name="${name}"]`)) || {}).value || ''; g = v.trim(); if (g) { if (q.type === 'calc') { const n = parseNum(g); good = !isNaN(n) && Math.abs(n - q.ans) <= (q.tol || 0.001); } else good = q.ans.some(a => norm(a) === norm(g)); } }
     res[id] = good; give[id] = g; if (good) ok++;
     const key = 'mk:' + id, st = S.ans[key] || {};
-    if (!st.c && g) recordSingle(q, key, good);
+    if (!K.ut && !st.c && g) recordSingle(q, key, good);
   });
-  const n = U.mock.filter(id => QBY[id]).length, p = Math.round(ok / n * 100);
-  S.mock = {rev: {ok, n, res, give, at: Date.now()}, last: p, best: Math.max(p, mk.best || 0), bestN: Math.max(ok, mk.bestN || 0), tries: (mk.tries || 0) + 1};
+  const n = K.ids.filter(id => QBY[id]).length, p = Math.round(ok / n * 100);
+  markWork();
+  S[K.st] = {rev: {ok, n, res, give, at: Date.now()}, last: p, best: Math.max(p, mk.best || 0), bestN: Math.max(ok, mk.bestN || 0), tries: (mk.tries || 0) + 1};
   clearInterval(timerT); checkMissions(); save(); R.stats[curPk] = subjStats(); save();
   toast(bi('Submitted: ', 'Đã nộp: ') + ok + '/' + n);
   drawMock();
@@ -1688,7 +1748,7 @@ const UTEST = {
 function utCard(pk) {
   const T = UTEST[pk]; if (!T) return '';
   const r = S.utest || {}, tries = r.tries || 0;
-  return `<h3 style="margin:18px 0 8px">${bi('3 · Unit test (Cambridge Teacher’s Resource)', '3 · Unit test (đề Cambridge Teacher’s Resource)')}</h3><div class="card" style="border-top:6px solid #e0484f"><p>${bi('Reading + listening are marked here; the writing task gets full marks when you write at least ' + UT_MINW + ' words. Up to ' + UT_MAX + ' tries – your best score counts towards your CAT mark.', 'Đọc + nghe được chấm ngay; phần viết được trọn điểm nếu em viết từ ' + UT_MINW + ' từ trở lên. Được làm tối đa ' + UT_MAX + ' lần – lấy điểm cao nhất tính vào điểm TX.')}</p><div class="row"><button class="btn" data-aut="1">${r.done ? bi('See my result', 'Xem kết quả') : tries ? bi('Continue try ' + (tries + 1), 'Tiếp tục lần ' + (tries + 1)) : bi('Start the unit test', 'Làm unit test')}</button>${tries ? `<span class="note">${bi('Tries', 'Số lần')}: <b>${tries}/${UT_MAX}</b> · ${bi('Best', 'Cao nhất')}: <b>${r.best || 0}/${r.of || utMax(T)}</b></span>` : ''}</div></div>`;
+  return `<h3 style="margin:18px 0 8px">${bi('Task 3 · Unit test (Cambridge Teacher’s Resource)', 'Nhiệm vụ 3 · Unit test (đề Cambridge Teacher’s Resource)')}</h3><div class="card" style="border-top:6px solid #e0484f"><p>${bi('Reading + listening are marked here; the writing task gets full marks when you write at least ' + UT_MINW + ' words. Up to ' + UT_MAX + ' tries – your best score counts towards your CAT mark.', 'Đọc + nghe được chấm ngay; phần viết được trọn điểm nếu em viết từ ' + UT_MINW + ' từ trở lên. Được làm tối đa ' + UT_MAX + ' lần – lấy điểm cao nhất tính vào điểm TX.')}</p><div class="row"><button class="btn" data-aut="1">${r.done ? bi('See my result', 'Xem kết quả') : tries ? bi('Continue try ' + (tries + 1), 'Tiếp tục lần ' + (tries + 1)) : bi('Start the unit test', 'Làm unit test')}</button>${tries ? `<span class="note">${bi('Tries', 'Số lần')}: <b>${tries}/${UT_MAX}</b> · ${bi('Best', 'Cao nhất')}: <b>${r.best || 0}/${r.of || utMax(T)}</b></span>` : ''}</div></div>`;
 }
 const utMax = T => T.parts.reduce((a, P) => a + (P.type === 'abc' ? P.key.length : P.heads.reduce((x, H) => x + H.n, 0)), 0) + 15;
 function drawUtest(keep) {
@@ -1724,42 +1784,50 @@ function utScore(T, r) {
 function submitUtest() {
   const T = UTEST[curPk], f = $a('#utform'); if (!T || !f) return;
   const a = {}; new FormData(f).forEach((v, k) => { a[k.replace(/^ut-/, '')] = String(v).trim(); });
-  const o = S.utest || {}; if ((o.tries || 0) >= UT_MAX) return;
+  if (pkClosed(curPk)) { closedToast(); return; }
+  const o = S.utest || {}; if ((o.tries || 0) >= UT_MAX) return; markWork();
   const r = S.utest = {a, done: Date.now(), self: {}, tries: (o.tries || 0) + 1, prevBest: o.best || 0};
   Object.assign(r, utScore(T, r)); save(); R.stats[curPk] = subjStats(); save(); toast(bi('Unit test submitted', 'Đã nộp unit test')); scrollTo(0, 0); drawUtest();
 }
 document.addEventListener('submit', e => { if (e.target.id === 'utform') { e.preventDefault(); submitUtest(); } }, true);
-document.addEventListener('change', e => { const id = e.target.dataset && e.target.dataset.utself; if (!id || !S.utest) return; (S.utest.self ||= {})[id] = e.target.checked; Object.assign(S.utest, utScore(UTEST[curPk], S.utest)); save(); draw(true); });
+document.addEventListener('change', e => { const id = e.target.dataset && e.target.dataset.utself; if (!id || !S.utest) return; if (pkClosed(curPk)) { e.target.checked = !e.target.checked; closedToast(); return; } (S.utest.self ||= {})[id] = e.target.checked; Object.assign(S.utest, utScore(UTEST[curPk], S.utest)); save(); draw(true); });
 
 /* ---------- leaderboard + CAT ---------- */
+function subChips(r, W, k, warn) {
+  return `<span class="schips">${SUBJ.filter(x => W.units[x.id]).map(x => { let v = statOf(r.stats, W.units[x.id])[k]; if (v == null && k === 'l') v = 0; const bad = v != null && v < warn;
+    return `<span class="schip${bad ? ' warn' : ''}" style="--c:${x.col}" title="${x.name}">${x.name.slice(0, 3)} ${v == null ? '—' : v + '%'}</span>`; }).join('')}</span>`;
+}
+const totCell = (v, warn) => `<b class="tot${v != null && v < warn ? ' warn' : ''}">${v == null ? '—' : v + '%'}</b>`;
 async function drawBoard() {
   shell(`<h2>${bi('Leaderboard', 'Bảng xếp hạng')}</h2><p class="note">${bi('Loading…', 'Đang tải…')}</p>`);
   try { R.stats[BC.P.key] = subjStats(); if (R.name && GAS) await gasPush(); await loadBoard(true); } catch (e) {}
   if (page !== 'board') return;
-  const B = boardRows(), me = B.find(r => r.name === R.name);
-  const ago = s => { if (!s) return '—'; const m = Math.round((Date.now() - new Date(s).getTime()) / 60000); return m < 2 ? bi('online now', 'vừa xong') : m < 60 ? m + bi(' min ago', ' phút trước') : m < 1440 ? Math.round(m / 60) + bi(' h ago', ' giờ trước') : Math.round(m / 1440) + bi(' days ago', ' ngày trước'); };
-  const ow = openWeeks().filter(W => Object.keys(W.units).length);
-  const head = me ? `<div class="counts" style="margin:10px 0 14px"><div class="count" style="border-color:var(--navy);color:var(--navy)">${bi('Rank', 'Hạng')}<b>#${B.indexOf(me) + 1} / ${B.length}</b></div><div class="count" style="border-color:#e09a00;color:#a86b00">${bi('% correct', '% đúng')}<b>${me.sc}%</b></div><div class="count" style="border-color:#2fa45a;color:#1f7a40">${bi('% done', '% đã làm')}<b>${me.done}%</b></div><div class="count" style="border-color:#f07a1a;color:#c25400">${bi('Day streak', 'Chuỗi ngày')}<b>${me.str}</b></div></div>` : '';
-  const table = `<div class="card scroll"><table class="lb"><thead><tr><th>#</th><th>${bi('Student', 'Học sinh')}</th>${ow.map(W => `<th>Week ${W.w}</th>`).join('')}<th>${bi('Correct', 'Đúng')}</th><th>XP</th><th>${bi('Streak', 'Chuỗi')}</th><th>${bi('Last seen', 'Lần cuối')}</th></tr></thead><tbody>${B.map((r, i) =>
-    `<tr class="${r.name === R.name ? 'mine' : ''}"><td><b>${i + 1}</b></td><td><span class="who">${mascot(SUBJ[[...r.name].reduce((a, c) => a + c.charCodeAt(0), 0) % 4].id, 34)}${esc(r.name)}</span></td>${ow.map(W => `<td>${weekPct(W, r.stats || {})}%</td>`).join('')}<td><b>${r.sc}%</b></td><td>${r.xp || 0}</td><td>${r.str} ${bi('days', 'ngày')}</td><td>${ago(r.last)}</td></tr>`).join('')}</tbody></table>
-   <p class="note">${bi('Ranked by “Correct” = questions answered correctly the first time, out of all the questions of the open units. “Week” = % of that week’s questions done.', 'Xếp hạng theo “Đúng” = số câu đúng ngay lần đầu trên tổng số câu của các unit đã mở. “Week” = % câu hỏi của tuần đã làm.')}</p></div>`;
-  const cat = CATS.map(C => `<div class="card scroll" style="margin-top:14px;border-top:6px solid #d62828"><h2 style="color:#d62828">CAT ${C.n} · ${C.weeks.map(w => 'Week ' + w).join(' + ')} <span class="note">(${ddmm(C.from)} – ${ddmm(C.to)})</span></h2>
-   <table class="lb"><thead><tr><th>${bi('Student', 'Học sinh')}</th>${SUBJ.map(s => `<th style="color:${s.col}">${s.name}</th>`).join('')}<th>${bi('Days logged in', 'Ngày vào học')}</th></tr></thead><tbody>${B.slice().sort((a, b) => a.name.localeCompare(b.name)).map(r => { const b = catBonus(C, r.days);
-     return `<tr class="${r.name === R.name ? 'mine' : ''}"><td><b>${esc(r.name)}</b></td>${r.cats[C.n - 1].map(m => `<td>${markPill(m.mark)}${m.mark != null ? `<span class="asub">${Math.round(m.avg)}% + ${m.bonus.toFixed(1)}${m.part ? ' · ' + bi('so far', 'tạm tính') : ''}</span>` : ''}</td>`).join('')}<td>${b.elapsed ? b.n + ' / ' + b.elapsed : bi('from ', 'từ ') + ddmm(C.from)}</td></tr>`; }).join('')}</tbody></table></div>`).join('');
-  shell(`<h2>${bi('Leaderboard', 'Bảng xếp hạng')}</h2>${head}${table}<h2 style="margin-top:18px">${bi('Coursework (CAT) marks', 'Điểm thường xuyên (CAT)')}</h2>${catNote()}${cat}
+  const W = WEEKS[selW], B = boardRows(W), me = B.find(r => r.name === R.name), C = catOfWeek(W);
+  const tabs = `<div class="tabs">${WEEKS.map((X, i) => `<button class="tab${i === selW ? ' on' : ''}" data-abw="${i}" style="${i === selW ? 'background:var(--navy)' : ''}">${wOpen(X) ? '' : '🔒 '}Week ${X.w}</button>`).join('')}</div>`;
+  const head = me ? `<div class="counts" style="margin:10px 0 14px"><div class="count" style="border-color:var(--navy);color:var(--navy)">${bi('Rank', 'Hạng')} · Week ${W.w}<b>#${B.indexOf(me) + 1} / ${B.length}</b></div><div class="count" style="border-color:#2fa45a;color:#1f7a40">Learned<b>${me.l}%</b></div><div class="count" style="border-color:#e09a00;color:#a86b00">Accuracy<b>${me.a == null ? '—' : me.a + '%'}</b></div><div class="count" style="border-color:#f5c443;color:#a86b00">⭐ ${bi('Stars', 'Sao')}<b>${me.stars}</b></div></div>` : '';
+  const warn = B.some(r => r.l < LRN_WARN || (r.a != null && r.a < ACC_WARN));
+  const table = !wOpen(W) ? `<div class="card"><p class="note">${ICON.lock} ${bi('Week ' + W.w + ' opens on ' + dmy(W.open) + '.', 'Tuần ' + W.w + ' mở vào ' + dmy(W.open) + '.')}</p></div>` : !Object.keys(W.units).length ? `<div class="card"><p class="note">${bi('No units this week yet.', 'Tuần này chưa có unit.')}</p></div>` :
+   `<div class="card scroll"><table class="lb"><thead><tr><th>#</th><th>${bi('Student', 'Học sinh')}</th><th>Learned · Week ${W.w}</th><th>Accuracy</th><th>⭐</th><th>${bi('Work days', 'Ngày làm bài')}</th></tr></thead><tbody>${B.map((r, i) =>
+    `<tr class="${r.name === R.name ? 'mine' : ''}"><td><b>${i + 1}</b></td><td><span class="who">${mascot(SUBJ[[...r.name].reduce((a, c) => a + c.charCodeAt(0), 0) % 4].id, 34)}${esc(r.name)}</span></td><td class="subc">${totCell(r.l, LRN_WARN)}${subChips(r, W, 'l', LRN_WARN)}</td><td class="subc">${totCell(r.a, ACC_WARN)}${subChips(r, W, 'a', ACC_WARN)}</td><td><b>${r.stars}</b></td><td>${r.wdn}/${BONUS_DAYS}${r.bonus ? ' ✅' : ''}</td></tr>`).join('')}</tbody></table>
+   <p class="note">${bb('Ranked by Learned (% of the week’s 3 tasks done), then Accuracy (% of answered questions correct), then stars.', 'Xếp hạng theo Learned (% đã làm của 3 nhiệm vụ trong tuần), bằng nhau xét Accuracy (% câu đúng trên số câu đã làm), rồi tới số sao.')}</p>
+   ${warn ? `<p class="warnnote">⚠️ ${bb('Red labels: Learned below 50% or Accuracy below 60% – please catch up and revise this week’s units.', 'Nhãn đỏ: Learned dưới 50% hoặc Accuracy dưới 60% – em cần làm bù và ôn lại các unit của tuần này.')}</p>` : ''}</div>`;
+  const cat = C ? `<div class="card scroll" style="margin-top:14px;border-top:6px solid #d62828"><h2 style="color:#d62828">CAT ${C.n} · ${C.weeks.map(w => 'Week ' + w).join(' + ')} <span class="note">(${ddmm(C.from)} – ${ddmm(C.to)})</span></h2>
+   <table class="lb"><thead><tr><th>${bi('Student', 'Học sinh')}</th>${SUBJ.map(s => `<th style="color:${s.col}">${s.name}</th>`).join('')}</tr></thead><tbody>${B.slice().sort((a, b) => a.name.localeCompare(b.name)).map(r =>
+     `<tr class="${r.name === R.name ? 'mine' : ''}"><td><b>${esc(r.name)}</b></td>${r.cats[C.n - 1].map(m => `<td>${markPill(m.mark)}${m.mark != null ? `<span class="asub">${m.vals.map(v => v + '%').join(' + ')}${m.part ? ' · ' + bi('so far', 'tạm tính') : ''}</span>` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
+  shell(`<h2>${bi('Leaderboard', 'Bảng xếp hạng')}</h2>${tabs}${head}${table}<h2 style="margin-top:18px">${bi('Coursework (CAT) marks', 'Điểm thường xuyên (CAT)')}</h2>${catNote()}${cat}
    <p class="note"><span class="mark a">8–10</span> <span class="mark b">6.5–7.9</span> <span class="mark c">5–6.4</span> <span class="mark d">${bi('below 5', 'dưới 5')}</span></p>`);
 }
 
 /* ---------- my progress ---------- */
 function drawProg() {
   const cards = SUBJ.map(s => {
-    const rows = WEEKS.filter(W => W.units[s.id] && wOpen(W)).map(W => { const pk = W.units[s.id], P = PACKS[pk], st = R.stats[pk] || {}, p = st.up || 0;
+    const rows = WEEKS.filter(W => W.units[s.id] && wOpen(W)).map(W => { const pk = W.units[s.id], P = PACKS[pk], st = R.stats[pk] || {}, p = st.l || 0, t = st.t || [0, 0, 0];
       const weak = (st.weak || []).map(id => { const x = (P.subs || []).find(y => y.id === id); return x ? (x.no ? x.no + ' ' : '') + tx(x) : ''; }).filter(Boolean);
-      return `<div class="topic"><b>Week ${W.w} · ${esc(tx(P.c6.label))} · ${esc(tx(P.c6.title))}</b><em>${p}%</em><div class="abar"><i style="width:${p}%;background:${s.col}"></i></div><span class="note">${bi('Correct (1st try)', 'Đúng lần đầu')}: ${st.u || 0}%${weak.length ? ' · <b style="color:#d9434b">' + bi('Needs work: ', 'Cần ôn: ') + esc(weak.join('; ')) + '</b>' : ''}</span> <button class="btn ghost" style="min-height:36px;padding:4px 12px" data-au="${pk}">${bi('Open', 'Mở')}</button></div>`; }).join('');
-    const cm = CATS.map(C => `<span title="CAT ${C.n}">CAT ${C.n} ${markPill(catMark(C, R.stats, R.days, s.id).mark)}</span>`).join(' ');
+      return `<div class="topic"><b>Week ${W.w} · ${esc(tx(P.c6.label))} · ${esc(tx(P.c6.title))}${wClosed(W) ? ' 🔒' : ''}</b><em>${subjWeek(W, s.id, R.stats, R.wd)}%</em><div class="abar"><i style="width:${p}%;background:${s.col}"></i></div><span class="note">Learned ${p}% · Accuracy ${st.a == null ? '—' : st.a + '%'} · Quiz ${t[0]}% · Mock ${t[1]}% · Unit test ${t[2]}%${hasBonus(W, R.wd) ? ' · +10%' : ''}${weak.length ? ' · <b style="color:#d9434b">' + bi('Needs work: ', 'Cần ôn: ') + esc(weak.join('; ')) + '</b>' : ''}</span> <button class="btn ghost" style="min-height:36px;padding:4px 12px" data-au="${pk}">${bi('Open', 'Mở')}</button></div>`; }).join('');
+    const cm = CATS.map(C => `<span title="CAT ${C.n}">CAT ${C.n} ${markPill(catMark(C, R.stats, R.wd, s.id).mark)}</span>`).join(' ');
     return `<div class="card" style="border-top:6px solid ${s.col}"><div class="row">${mascot(s.id, 48)}<h3>${s.name}</h3><span style="margin-left:auto">${cm}</span></div>${rows || `<p class="note">${bi('No unit open yet.', 'Chưa có unit nào mở.')}</p>`}</div>`; }).join('');
-  const C = CATS.find(c => today() >= c.from && today() <= c.to) || CATS[0], b = catBonus(C, R.days);
-  shell(`<h2>${bi('My progress', 'Tiến độ của tôi')}</h2>${catNote()}<div class="counts" style="margin:10px 0 12px"><div class="count" style="border-color:var(--navy);color:var(--navy)">${bi('Days logged in', 'Ngày vào học')} (CAT ${C.n})<b>${b.elapsed ? b.n + '/' + b.elapsed : 0}</b></div><div class="count" style="border-color:#f07a1a;color:#c25400">${bi('Day streak', 'Chuỗi ngày')}<b>${streak(R.days)}</b></div><div class="count" style="border-color:#2fa45a;color:#1f7a40">${bi('Daily bonus', 'Điểm cộng')}<b>+${b.bonus.toFixed(1)}</b></div><div class="count" style="border-color:#e09a00;color:#a86b00">XP<b>${allXP()}</b></div></div><div class="acts">${cards}</div>`);
+  const W = WEEKS[curWeekIdx()];
+  shell(`<h2>${bi('My progress', 'Tiến độ của tôi')}</h2>${catNote()}<div class="counts" style="margin:10px 0 12px"><div class="count" style="border-color:var(--navy);color:var(--navy)">${bi('Work days', 'Ngày làm bài')} · Week ${W.w}<b>${wdIn(W, R.wd)}/${BONUS_DAYS}</b></div><div class="count" style="border-color:#f07a1a;color:#c25400">${bi('Day streak', 'Chuỗi ngày')}<b>${streak(R.days)}</b></div><div class="count" style="border-color:#2fa45a;color:#1f7a40">${bi('Bonus', 'Thưởng')}<b>${hasBonus(W, R.wd) ? '+10%' : '—'}</b></div><div class="count" style="border-color:#e09a00;color:#a86b00">XP<b>${allXP()}</b></div></div><div class="acts">${cards}</div>`);
 }
 
 /* ---------- rewards ---------- */
@@ -1791,7 +1859,7 @@ function afterAnswer() {
   if (page === 'br') { const b = UNITS[curPk].branches[curB], t = brStat(b), q = $a('#qbar'); if (q) q.innerHTML = qbarHtml(t); if (t.done && !(TMP.brDone || {})[curPk + curB]) { (TMP.brDone ||= {})[curPk + curB] = 1; toast(bi('Branch ' + b.no + ' complete!', 'Hoàn thành nhánh ' + b.no + '!')); R.stats[curPk] = subjStats(); save(); } }
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-arena],[data-an],[data-as],[data-aw],[data-aw2],[data-au],[data-ab],[data-am],[data-amt],[data-al],[data-aout],[data-aut]'); if (!b) return;
+  const b = e.target.closest('[data-arena],[data-an],[data-as],[data-aw],[data-aw2],[data-au],[data-ab],[data-am],[data-amt],[data-al],[data-aout],[data-aut],[data-autest],[data-aqr],[data-abw]'); if (!b) return;
   if (b.dataset.arena !== undefined) { e.preventDefault(); e.stopPropagation(); on('home'); return; }
   if (!b.closest('#arena')) return;
   e.preventDefault();
@@ -1799,23 +1867,31 @@ document.addEventListener('click', e => {
   else if (b.dataset.as) subjChooser(b.dataset.as);
   else if (b.dataset.aw) { const i = +b.dataset.aw; selW = i; if (!wOpen(WEEKS[i])) toast(bi('Week ' + WEEKS[i].w + ' opens on ' + dmy(WEEKS[i].open) + '.', 'Tuần ' + WEEKS[i].w + ' mở vào ' + dmy(WEEKS[i].open) + '.')); drawHome(); }
   else if (b.dataset.aw2) { selW = +b.dataset.aw2; drawChal(); }
+  else if (b.dataset.abw) { selW = +b.dataset.abw; drawBoard(); }
   else if (b.dataset.au) openUnit(b.dataset.au);
   else if (b.dataset.ab) { curB = +b.dataset.ab; page = 'br'; draw(); }
-  else if (b.dataset.am) { const U = UNITS[curPk]; if (!(unitBrDone(curPk) || isTest())) { toast(bi('Finish all the theory quizzes first.', 'Hãy làm xong các quiz lý thuyết trước.')); return; } mockMode = b.dataset.am; page = 'mock'; draw(); }
-  else if (b.dataset.amt === 'start') { if (((S.mock || {}).tries || 0) >= MOCK_MAX) return; S.mock = Object.assign(S.mock || {}, {run: {end: Date.now() + 25 * 60000}, rev: null}); save(); drawMock(); }
+  else if (b.dataset.am) { testKind = 'mk'; const U = UNITS[curPk]; if (!(unitBrDone(curPk) || isTest())) { toast(bi('Finish all the theory quizzes first.', 'Hãy làm xong các quiz lý thuyết trước.')); return; } mockMode = b.dataset.am; page = 'mock'; draw(); }
+  else if (b.dataset.amt === 'start') { const K = tk(UNITS[curPk]); if (pkClosed(curPk)) { closedToast(); return; } if (((S[K.st] || {}).tries || 0) >= MAXT) return; S[K.st] = Object.assign(S[K.st] || {}, {run: {end: Date.now() + 25 * 60000}, rev: null}); save(); drawMock(); }
+  else if (b.dataset.autest) { testKind = 'ut'; mockMode = 't'; page = 'mock'; draw(); }
+  else if (b.dataset.aqr) { if (pkClosed(curPk)) { closedToast(); return; } const q = quizInfo(curPk); if (!q.canRedo) return; S.qz = {tries: q.arch + 1, best: Math.max((S.qz || {}).best || 0, q.cur)}; quizIds(curPk).forEach(id => { delete S.ans[id]; }); save(); toast(bi('Attempt ' + (q.attempt + 1) + ' started – your best score is kept.', 'Bắt đầu lần ' + (q.attempt + 1) + ' – điểm cao nhất vẫn được giữ.')); drawUnit(); }
   else if (b.dataset.al) { R.lang = b.dataset.al; save(); draw(true); }
   else if (b.dataset.aut) { if (b.dataset.aut === 'redo') { const o = S.utest || {}; if ((o.tries || 0) >= UT_MAX) return; S.utest = {a: o.a, tries: o.tries, best: o.best, of: o.of}; } page = 'utest'; save(); draw(); }
   else if (b.dataset.aout !== undefined) { gasPush(); R.name = ''; drawLogin(); }
 }, true);
-document.addEventListener('submit', e => { if (e.target.id === 'tform') { e.preventDefault(); const f = e.target, U = UNITS[curPk]; const blank = U.mock.filter(id => QBY[id] && !f.querySelector(`[name="tq-${id}"]:checked`) && !(f.querySelector(`input.tin[name="tq-${id}"]`) || {}).value).length; if (blank && !confirmBlank(blank)) return; submitTest(); } }, true);
+document.addEventListener('submit', e => { if (e.target.id === 'tform') { e.preventDefault(); const f = e.target, U = UNITS[curPk]; const blank = tk(U).ids.filter(id => QBY[id] && !f.querySelector(`[name="tq-${id}"]:checked`) && !(f.querySelector(`input.tin[name="tq-${id}"]`) || {}).value).length; if (blank && !confirmBlank(blank)) return; submitTest(); } }, true);
 function confirmBlank(n) { const k = 'blank' + n; if (TMP[k]) { TMP[k] = 0; return true; } TMP[k] = 1; toast(bi(n + ' question(s) not answered – press Submit again to finish.', 'Còn ' + n + ' câu chưa làm – bấm Nộp bài lần nữa để nộp.')); return false; }
+
+function closedToast() { toast(bi('This week is closed – review only.', 'Tuần này đã đóng – chỉ được xem lại.')); }
+const ANS_ACTS = new Set(['opt', 'mopt', 'mcheck', 'inp', 'inpchk', 'msel', 'chip', 'bkt', 'self', 'done', 'struct']);
+document.addEventListener('click', e => { const b = e.target.closest('#arena [data-act]'); if (!b || !curPk || !['br', 'mock'].includes(page)) return; if (ANS_ACTS.has(b.dataset.act) && pkClosed(curPk)) { e.preventDefault(); e.stopPropagation(); closedToast(); } }, true);
+document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#arena') && e.target.dataset && e.target.dataset.act && curPk && pkClosed(curPk)) { e.stopPropagation(); closedToast(); draw(true); } }, true);
 /* answers inside the arena update the card in place */
 const _refreshCard = refreshCard;
 refreshCard = function (key) {
   if (!isOn()) return _refreshCard(key);
   const id = key.includes(':') ? key.split(':')[1] : key, ctx = key.includes(':') ? key.split(':')[0] : '', el = document.getElementById('q-' + key.replace(':', '-'));
   if (el && QBY[id]) el.outerHTML = qCard(QBY[id], ctx);
-  checkMissions(); save(); afterAnswer();
+  markWork(); checkMissions(); save(); afterAnswer();
 };
 /* the old city / chapter screens are retired: every route leads to the arena */
 const _render = render;
@@ -1826,7 +1902,8 @@ const _nameModal = nameModal;
 nameModal = function (then) { if (GAS) { R.name = ''; document.getElementById('arena').hidden = false; document.body.classList.add('arena-on'); drawLogin(); return; } return _nameModal(then); };
 const _gasSwitch = gasSwitch;
 gasSwitch = async function (name, then) { const r = await _gasSwitch(name, then); markDay(); if (isOn()) { if (curPk) useUnit(curPk); draw(); } return r; };
-window.ARENA = {on, off, draw, q: id => QBY[id], R: () => R, S: () => S};
+window.__uts = unitTaskStats;
+window.ARENA = {on, off, draw, q: id => QBY[id], R: () => R, S: () => S, uts: pk => unitTaskStats(pk)};
 on('home');
 })();
 
