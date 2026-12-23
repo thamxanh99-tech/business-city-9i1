@@ -1403,14 +1403,14 @@ const SUBJ = [
 /* one unit (pack) per subject per week. A week opens 0:00 on its date and closes 23:59 on its last Sunday;
    after it closes students can only look back (Week 1 = trial, not shown). */
 const WEEKS = [
-  {w: 2, open: '2026-12-16', start: '2026-12-21', close: '2026-12-27', term: 'Week 2 · Term 3', units: {math: 'math', sci: 'science', eng: 'english9', bus: 'business'}},
-  {w: 3, open: '2026-12-28', start: '2026-12-28', close: '2027-01-03', term: 'Week 3 · Term 3', units: {math: 'math9', sci: 'science2', eng: 'english10', bus: 'business7'}},
+  {w: 2, open: '2026-12-16', start: '2026-12-21', close: '2027-01-03', term: 'Week 2 · Term 3', units: {math: 'math', sci: 'science', eng: 'english9', bus: 'business'}},
+  {w: 3, open: '2026-12-23', start: '2026-12-28', close: '2027-01-03', term: 'Week 3 · Term 3', units: {math: 'math9', sci: 'science2', eng: 'english10', bus: 'business7'}},
   {w: 4, open: '2027-01-04', start: '2027-01-04', close: '2027-01-10', term: 'Week 4 · Term 3 · Midterm 3', mid: true, units: {}}
 ];
 /* coursework (CAT) columns: every 2 weeks = 1 column per subject; Week 2 alone = CAT 1, Weeks 3 + 4 = CAT 2 */
 const CATS = [
-  {n: 1, weeks: [2], from: '2026-12-16', to: '2026-12-27'},
-  {n: 2, weeks: [3, 4], from: '2026-12-28', to: '2027-01-10'}
+  {n: 1, weeks: [2], from: '2026-12-16', to: '2027-01-03'},
+  {n: 2, weeks: [3, 4], from: '2026-12-23', to: '2027-01-10'}
 ];
 const MAXT = 3, BONUS = 10, BONUS_DAYS = 7, LRN_WARN = 50, ACC_WARN = 60;
 const DAY = 86400000;
