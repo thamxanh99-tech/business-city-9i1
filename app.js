@@ -758,7 +758,7 @@ function qCard(q, ctx = '') {
     else if (st.lw != null) body += fbFull(q, false, false, `${st.lw} ${L() === 'vi' ? 'lựa chọn chưa đúng hoặc còn thiếu.' : 'choice(s) wrong or missing.'}`);
   } else if (q.type === 'fill' || q.type === 'calc') {
     const pre = q.unit === '$' ? '<b>$</b>' : '', post = q.unit && q.unit !== '$' ? `<b>${esc(q.unit)}</b>` : '';
-    body = `<div class="inrow">${pre}<input data-act="inp" data-k="${key}" value="${esc(st.val || '')}" ${st.c ? 'disabled' : ''} class="${st.c ? 'ok' : st.lw != null ? 'no' : ''}" inputmode="${q.type === 'calc' ? 'decimal' : 'text'}" aria-label="${t('yourAns')}" autocomplete="off">${post}${st.c ? '' : `<button class="btn sm" data-act="inpchk" data-k="${key}">${t('check')}</button>`}</div>`;
+    body = `<div class="inrow">${pre}<input data-act="inp" data-k="${key}" value="${esc(st.val || st.draft || '')}" ${st.c ? 'disabled' : ''} class="${st.c ? 'ok' : st.lw != null ? 'no' : ''}" inputmode="text" aria-label="${t('yourAns')}" autocomplete="off" autocapitalize="off" spellcheck="false">${post}${q.type === 'calc' && !st.c ? `<button type="button" class="pmbtn" data-act="pm" data-k="${key}" title="± dấu âm · negative sign">±</button>` : ''}${st.c ? '' : `<button class="btn sm" data-act="inpchk" data-k="${key}">${t('check')}</button>`}</div>`;
     if (st.c) body += fbFull(q, true, st.f);
     else if (st.lw != null) body += fbFull(q, false, false);
   } else if (q.type === 'match') {
@@ -1218,8 +1218,7 @@ function checkInput(key, el) {
   const val = inp.value.trim(); if (!val) return;
   if (val === st.val && st.lw != null) return;
   st.val = val; let ok;
-  if (q.type === 'calc') { const n = parseNum(val); ok = !isNaN(n) && Math.abs(n - q.ans) <= (q.tol || 0.001); }
-  else ok = q.ans.some(a => norm(a) === norm(val));
+  ok = window.CHK ? CHK.ansOK(q, val) : (q.type === 'calc' ? Math.abs(parseNum(val) - q.ans) <= (q.tol || 0.001) : q.ans.some(a => norm(a) === norm(val)));
   if (!ok) st.lw = 1;
   recordSingle(q, key, ok, el || inp);
   refreshCard(key);
@@ -1243,6 +1242,7 @@ document.addEventListener('click', e => {
   else if (a === 'mopt') { const i = +el.dataset.i, s = (TMP.sel[key] ||= []); const k = s.indexOf(i); k < 0 ? s.push(i) : s.splice(k, 1); refreshCardSoft(key); }
   else if (a === 'mcheck') { const s = TMP.sel[key] || []; if (!s.length) return; const st = (S.ans[key] ||= {}); const ok = s.length === q.ans.length && q.ans.every(i => s.includes(i)); if (!ok) st.lw = q.ans.filter(i => !s.includes(i)).length + s.filter(i => !q.ans.includes(i)).length; recordSingle(q, key, ok, el); refreshCard(key); }
   else if (a === 'inpchk') checkInput(key, el);
+  else if (a === 'pm') { const inp = document.querySelector(`input[data-k="${CSS.escape(key)}"]`); if (inp && !inp.disabled) { const v = inp.value.trim(); inp.value = /^[-−–]/.test(v) ? v.replace(/^[-−–]\s*/, '') : '-' + v; inp.focus(); (S.ans[key] ||= {}).draft = inp.value; } }
   else if (a === 'say') { speak(el.dataset.text); }
   else if (a === 'bitog') { R.bi = !R.bi; save(); renderHeader(); $$('.bitog').forEach(b => { b.setAttribute('aria-pressed', !!R.bi); b.textContent = L() === 'vi' ? (R.bi ? 'Song ngữ: Bật' : 'Song ngữ: Tắt') : (R.bi ? 'Bilingual: On' : 'Bilingual: Off'); }); }
   else if (a === 'hint') { const st = (S.ans[key] ||= {}); const i = +el.dataset.i; if (i >= (st.hn || 0)) { st.hn = i + 1; S.hints++; } refreshCardSoft(key, true); }
@@ -1301,7 +1301,7 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && (el.matches?.('.node,[data-act="flip"],.bkt'))) { e.preventDefault(); el.click(); }
 });
 let txtTimer;
-document.addEventListener('input', e => { const el = e.target; if (el.dataset.act === 'txt') { (S.ans[el.dataset.k] ||= {}).text = el.value; clearTimeout(txtTimer); txtTimer = setTimeout(save, 600); } });
+document.addEventListener('input', e => { const el = e.target; if (el.dataset.act === 'inp' && el.dataset.k) { (S.ans[el.dataset.k] ||= {}).draft = el.value; clearTimeout(txtTimer); txtTimer = setTimeout(save, 600); return; } if (el.dataset.act === 'txt') { (S.ans[el.dataset.k] ||= {}).text = el.value; clearTimeout(txtTimer); txtTimer = setTimeout(save, 600); } });
 /* drag & drop for sorting (desktop); tap-to-place works everywhere */
 document.addEventListener('dragstart', e => { const c = e.target.closest?.('[data-act="chip"]'); if (c) { e.dataTransfer.setData('text/plain', c.dataset.k + '|' + c.dataset.i); } });
 document.addEventListener('dragover', e => { const b = e.target.closest?.('.bkt'); if (b) { e.preventDefault(); b.classList.add('over'); } });
@@ -1666,7 +1666,17 @@ function drawBranch(keep) {
   shell(`${unitHead(pk, esc(b.no) + ' ' + esc(bi(b.en, b.vi)))}<div class="tabs">${U.branches.map((x, i) => `<button class="tab${i === curB ? ' on' : ''}" data-ab="${i}" style="${i === curB ? 'background:' + s.col : ''}">${brStat(x).done ? '✓ ' : ''}${esc(x.no)}</button>`).join('')}</div>
    <h3 style="margin:10px 0">${bi('Theory', 'Lý thuyết')} · ${esc(b.no)}</h3>${theory}${termCards(b.subs)}
    <h3 style="margin:16px 0 6px" id="brquiz">${bi('Quiz', 'Quiz')} · ${esc(b.no)} <span class="note">(${qs.length} ${bi('questions – answer them all', 'câu – trả lời hết')})</span></h3>
-   <div class="qbar" id="qbar">${qbarHtml(t)}</div><div class="quiz">${qs.map(q => qCard(q, '')).join('')}</div>${nav}`, keep);
+   <div class="qbar" id="qbar">${qbarHtml(t)}</div><div class="quiz">${qs.map(q => qCard(q, '')).join('')}</div>
+   <div class="row savebar"><button class="btn ghost" data-asave="1">💾 Save · Lưu bài</button></div>${nav}`, keep);
+  markDrafts(qs.map(q => q.id));
+}
+/* typed answers that were never checked (page closed, app updated…) are marked as soon as the student comes back */
+function markDrafts(keys) {
+  if (pkClosed(curPk)) return; let n = 0;
+  keys.forEach(key => { const id = key.includes(':') ? key.split(':')[1] : key, q = QBY[id], st = S.ans[key];
+    if (!q || !st || st.c || !st.draft || !String(st.draft).trim() || st.val === st.draft || !['calc', 'fill'].includes(q.type)) return;
+    const inp = document.querySelector(`#arena input[data-k="${CSS.escape(key)}"]`); if (!inp) return; inp.value = st.draft; checkInput(key); n++; });
+  if (n) setTimeout(() => toast(bi(`✅ ${n} answer${n > 1 ? 's' : ''} you typed earlier ${n > 1 ? 'have' : 'has'} been marked.`, `✅ Đã chấm ${n} câu em làm trước đó.`)), 300);
 }
 const qbarHtml = t => `<span>${t.n}/${t.of} ${bi('answered', 'đã làm')}</span><span class="abar"><i style="width:${Math.round(t.n / t.of * 100)}%"></i></span><span>${bi('Correct 1st try', 'Đúng lần đầu')}: ${t.sc}%</span>${t.done ? `<span class="donechip">✓ ${bi('Branch complete', 'Hoàn thành nhánh')}</span>` : ''}`;
 
@@ -1680,9 +1690,11 @@ function drawMock(keep) {
   let body = '';
   if (mockMode === 'p') {
     const n = qs.filter(q => qDone(q.id)).length;
-    body = `<p class="note">${bi('Answer at your own pace – each answer is checked straight away with a bilingual explanation and evidence. Stuck? Tap 💡 Hint for a bilingual clue.', 'Làm đến đâu kiểm tra đến đó – mỗi câu có đáp án, giải thích song ngữ và căn cứ ngay. Bí thì bấm 💡 Gợi ý (song ngữ).')} · ${n}/${qs.length}</p><div class="quiz">${qs.map(q => qCard(q, 'mk')).join('')}</div>`;
+    setTimeout(() => markDrafts(qs.map(q => 'mk:' + q.id)), 0);
+    body = `<p class="note">${bi('Answer at your own pace – each answer is checked straight away with a bilingual explanation and evidence. Stuck? Tap 💡 Hint for a bilingual clue.', 'Làm đến đâu kiểm tra đến đó – mỗi câu có đáp án, giải thích song ngữ và căn cứ ngay. Bí thì bấm 💡 Gợi ý (song ngữ).')} · ${n}/${qs.length}</p><div class="quiz">${qs.map(q => qCard(q, 'mk')).join('')}</div><div class="row savebar"><button class="btn ghost" data-asave="1">💾 Save · Lưu bài</button></div>`;
   } else if (mk.run) {
-    body = `<div class="timer" id="atimer"></div><form id="tform" class="tform">${qs.map((q, i) => testItem(q, i)).join('')}<button class="btn" type="submit">${bi('Submit', 'Nộp bài')}</button></form>`;
+    body = `<div class="examcond"><b>⏱ EXAM CONDITIONS · ĐIỀU KIỆN THI</b>${bb('25 minutes. The timer only runs while this test is open on your screen: if you leave or close the page, it pauses and you continue later with the time left. Your answers are saved automatically. When the time is up, the test is submitted automatically.', '25 phút. Đồng hồ chỉ chạy khi bài đang mở trên màn hình: em thoát hoặc tắt trang thì đồng hồ tạm dừng, vào lại làm tiếp với thời gian còn lại. Bài tự lưu. Hết giờ bài tự nộp.')}</div>
+     <div class="timer" id="atimer"></div><form id="tform" class="tform">${qs.map((q, i) => testItem(q, i, mk.run.ans)).join('')}<div class="row formbtns"><button class="btn ghost" type="button" data-asave="1">💾 Save · Lưu bài</button><button class="btn" type="submit">${bi('Submit', 'Nộp bài')}</button></div></form>`;
   } else if (mk.rev) {
     const r = mk.rev; const MOCK_MAX = MAXT;
     body = `<div class="card result"><h3>${bi('Result', 'Kết quả')}: ${r.ok}/${r.n} · ${Math.round(r.ok / r.n * 100)}%</h3><p class="note">${bi('Best (counts for CAT)', 'Cao nhất (tính điểm TX)')}: ${mk.best}% · ${bi('Tries', 'Số lần')}: ${mk.tries || 1}/${MOCK_MAX}</p>${(mk.tries || 0) < MOCK_MAX ? `<button class="btn" data-amt="start">${bi('Try again', 'Làm lại')} (${bi('try', 'lần')} ${(mk.tries || 0) + 1}/${MOCK_MAX})</button>` : `<p class="note">${bi('No tries left – your best score is kept.', 'Đã hết lượt – giữ điểm cao nhất.')}${K.ut ? '' : ' ' + bi('You can still use practice mode.', 'Em vẫn có thể ôn ở chế độ luyện tập.')}</p>`}</div>
@@ -1694,29 +1706,47 @@ function drawMock(keep) {
   shell(`${unitHead(pk, K.title)}${tabs}${body}<div class="row brnav"><button class="btn ghost" data-au="${pk}">${bi('Unit menu', 'Về unit')}</button></div>`, keep);
   if (mockMode === 't' && mk.run) runTimer();
 }
-function testItem(q, i) {
-  const Q = qt(q), name = 'tq-' + q.id;
+function testItem(q, i, saved) {
+  saved = saved || {}; const Q = qt(q), name = 'tq-' + q.id, sv = saved[name];
   let body = '';
-  if (q.type === 'mcq' || q.type === 'tf') body = Q.o.map((o, j) => `<label class="topt"><input type="radio" name="${name}" value="${j}"> <span class="k">${String.fromCharCode(65 + j)}</span><span>${o}</span></label>`).join('');
-  else if (q.type === 'multi') body = Q.o.map((o, j) => `<label class="topt"><input type="checkbox" name="${name}" value="${j}"> <span>${o}</span></label>`).join('');
-  else body = `<input class="tin" name="${name}" autocomplete="off" inputmode="${q.type === 'calc' ? 'decimal' : 'text'}" aria-label="${bi('Answer', 'Đáp án')}">${q.unit ? ' ' + esc(q.unit) : ''}`;
+  if (q.type === 'mcq' || q.type === 'tf') body = Q.o.map((o, j) => `<label class="topt"><input type="radio" name="${name}" value="${j}" ${String(sv) === String(j) ? 'checked' : ''}> <span class="k">${String.fromCharCode(65 + j)}</span><span>${o}</span></label>`).join('');
+  else if (q.type === 'multi') body = Q.o.map((o, j) => `<label class="topt"><input type="checkbox" name="${name}" value="${j}" ${[].concat(sv || []).map(String).includes(String(j)) ? 'checked' : ''}> <span>${o}</span></label>`).join('');
+  else body = `<span class="tinrow"><input class="tin" name="${name}" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" aria-label="${bi('Answer', 'Đáp án')}" value="${esc(saved[name] || '')}">${q.type === 'calc' ? `<button type="button" class="pmbtn" data-pmfor="${name}" title="± dấu âm · negative sign">±</button>` : ''}</span>${q.unit ? ' ' + esc(q.unit) : ''}`;
   return `<fieldset class="q"><legend><b>${i + 1}.</b> ${Q.q}</legend>${body}</fieldset>`;
 }
+const TEST_MS = 25 * 60000;
 function runTimer() {
   clearInterval(timerT);
-  const tick = () => { const mk = S[tk(UNITS[curPk] || {}).st] || {}, el = $a('#atimer'); if (!mk.run || !el) { clearInterval(timerT); return; }
-    const left = Math.max(0, mk.run.end - Date.now()), m = Math.floor(left / 60000), s = Math.floor(left % 60000 / 1000);
-    el.textContent = '⏱ ' + m + ':' + String(s).padStart(2, '0'); el.classList.toggle('low', left < 120000);
-    if (!left) { clearInterval(timerT); submitTest(); } };
+  const K = tk(UNITS[curPk] || {}), mk = S[K.st] || {}, run = mk.run; if (!run) return;
+  if (run.left == null) run.left = run.end ? Math.max(run.end - Date.now(), 10 * 60000) : TEST_MS;   /* older attempts: keep at least 10 min */
+  delete run.end;
+  let last = Date.now(), k = 0;
+  const tick = () => { const el = $a('#atimer'), now = Date.now();
+    if (!S[K.st] || S[K.st].run !== run || !el || page !== 'mock') { clearInterval(timerT); save(); return; }
+    if (!document.hidden) run.left = Math.max(0, run.left - Math.min(5000, Math.max(0, now - last)));   /* time only runs while the test is on screen */
+    last = now; if (++k % 10 === 0) save();
+    const m = Math.floor(run.left / 60000), s = Math.floor(run.left % 60000 / 1000);
+    el.textContent = '⏱ ' + m + ':' + String(s).padStart(2, '0'); el.classList.toggle('low', run.left < 120000);
+    if (!run.left) { clearInterval(timerT); toast(bi('Time is up – your test has been submitted.', 'Hết giờ – bài đã được nộp.')); submitTest(); } };
   tick(); timerT = setInterval(tick, 1000);
 }
+/* test answers are saved every time a student picks or types an answer */
+function saveTestForm() {
+  const f = $a('#tform'); if (!f || !curPk) return; const K = tk(UNITS[curPk]), run = (S[K.st] || {}).run; if (!run) return;
+  const ans = {}; f.querySelectorAll('input').forEach(x => { if (x.type === 'radio') { if (x.checked) ans[x.name] = x.value; } else if (x.type === 'checkbox') { if (x.checked) (ans[x.name] ||= []).push(x.value); } else if (x.value.trim()) ans[x.name] = x.value; });
+  run.ans = ans; save();
+}
+document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#tform')) saveTestForm(); });
+let tfT = null;
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#tform')) { clearTimeout(tfT); tfT = setTimeout(saveTestForm, 400); } });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-pmfor]'); if (!b) return; e.preventDefault(); const inp = document.querySelector(`#tform input[name="${b.dataset.pmfor}"]`); if (!inp) return; const v = inp.value.trim(); inp.value = /^[-−–]/.test(v) ? v.replace(/^[-−–]\s*/, '') : '-' + v; inp.focus(); saveTestForm(); });
 function submitTest() {
   const U = UNITS[curPk], f = $a('#tform'); if (!U) return; const K = tk(U), mk = S[K.st] || {}; if (!mk.run) return;
   const res = {}, give = {}; let ok = 0;
   K.ids.forEach(id => { const q = QBY[id]; if (!q) return; const name = 'tq-' + id, Q = qt(q); let good = false, g = '';
     if (q.type === 'mcq' || q.type === 'tf') { const c = f && f.querySelector(`input[name="${name}"]:checked`); if (c) { g = String.fromCharCode(65 + +c.value) + '. ' + Q.o[+c.value].replace(/<[^>]+>/g, ''); good = +c.value === q.ans; } }
     else if (q.type === 'multi') { const c = f ? [...f.querySelectorAll(`input[name="${name}"]:checked`)].map(x => +x.value) : []; g = c.map(j => String.fromCharCode(65 + j)).join(', '); good = c.length === q.ans.length && q.ans.every(j => c.includes(j)); }
-    else { const v = ((f && f.querySelector(`input[name="${name}"]`)) || {}).value || ''; g = v.trim(); if (g) { if (q.type === 'calc') { const n = parseNum(g); good = !isNaN(n) && Math.abs(n - q.ans) <= (q.tol || 0.001); } else good = q.ans.some(a => norm(a) === norm(g)); } }
+    else { const v = ((f && f.querySelector(`input[name="${name}"]`)) || {}).value || ''; g = v.trim(); if (g) good = CHK.ansOK(q, g); }
     res[id] = good; give[id] = g; if (good) ok++;
     const key = 'mk:' + id, st = S.ans[key] || {};
     if (!K.ut && !st.c && g) recordSingle(q, key, good);
@@ -1741,8 +1771,8 @@ const UTEST = {
     writing: {en: 'Writing exercise (15 marks): the article about what different generations can learn from each other – 120–160 words.', vi: 'Viết (15 điểm): bài báo về những điều các thế hệ có thể học hỏi lẫn nhau – 120–160 từ.'}},
   english10: {paper: '1UoqgdMjkYaPRMlk5qdOe9Am_xbv_CtxJ', audio: '1Y5E6GqhSYBEx1qzlhR046-6sPu12SZWp', total: 38,
     parts: [{k: 'r', en: 'Reading exercise · notes on note-taking with a laptop', vi: 'Đọc · ghi chú về việc ghi bài bằng laptop', type: 'notes',
-              heads: [{en: 'Advantages (4)', vi: 'Ưu điểm (4)', n: 4, pts: [['easy to read', 'notes are easy to read (better than bad handwriting)'], ['environment', 'no paper – better for the environment'], ['order', 'easy to move notes around / change the order'], ['online', 'notes can be saved online']]},
-                      {en: 'Disadvantages (3)', vi: 'Nhược điểm (3)', n: 3, pts: [['remember', 'people remember less information'], ['distract', 'easy to get distracted (internet, social media)'], ['battery', 'the battery might run out'], ['broken', 'an expensive laptop might get broken (or stolen) in lessons']]}]},
+              heads: [{en: 'Advantages (4)', vi: 'Ưu điểm (4)', n: 4, pts: [['easy to read', 'notes are easy to read (better than bad handwriting)', ['easy to read', 'easier to read', 'easy read', 'neat', 'legible', 'readable', 'clear to read', 'handwriting']], ['environment', 'no paper – better for the environment', ['environment', 'no paper', 'save paper', 'less paper', 'paperless', 'eco', 'trees']], ['order', 'easy to move notes around / change the order', ['order', 'rearrange', 'move notes', 'move the notes', 'organis', 'organiz', 'reorgani', 'move them around']], ['online', 'notes can be saved online', ['online', 'cloud', 'back up', 'backup', 'internet']]]},
+                      {en: 'Disadvantages (3)', vi: 'Nhược điểm (3)', n: 3, pts: [['remember', 'people remember less information', ['remember', 'memory', 'memoris', 'memoriz', 'forget']], ['distract', 'easy to get distracted (internet, social media)', ['distract', 'social media', 'lose focus', 'concentrat']], ['battery', 'the battery might run out', ['battery', 'charge', 'power']], ['broken', 'an expensive laptop might get broken (or stolen) in lessons', ['broken', 'break', 'stolen', 'steal', 'damage', 'expensive', 'lost', 'lose the laptop']]]}]},
             {k: 'l', en: 'Listening exercise · speakers 1–6 (letters A–H, two are extra)', vi: 'Nghe · người nói 1–6 (chữ A–H, thừa 2 chữ)', type: 'abc', opts: 'ABCDEFGH', key: 'DBGAHC'}],
     writing: {en: 'Writing exercise (15 marks): an email to a friend about a university open day – 120–160 words.', vi: 'Viết (15 điểm): email cho bạn về ngày hội tư vấn của trường đại học – 120–160 từ.'}}
 };
@@ -1754,15 +1784,16 @@ function utCard(pk) {
 const utMax = T => T.parts.reduce((a, P) => a + (P.type === 'abc' ? P.key.length : P.heads.reduce((x, H) => x + H.n, 0)), 0) + 15;
 function drawUtest(keep) {
   const pk = curPk, T = UTEST[pk]; if (!T) { page = 'unit'; return drawUnit(); }
-  useUnit(pk); const r = (S.utest ||= {}), a = r.a || {}, done = !!r.done;
+  useUnit(pk); if (utRemark()) setTimeout(() => toast(bi('✅ Your earlier unit test has been marked again automatically.', '✅ Đã chấm lại bài unit test em làm trước đó.')), 300);
+  const r = (S.utest ||= {}), a = r.a || {}, done = !!r.done;
   const wc = s => (String(s || '').trim().match(/\S+/g) || []).length;
   const parts = T.parts.map(P => {
     let body = '';
     if (P.type === 'abc') body = [...P.key].map((k, i) => { const v = a[P.k + i], ok = v === k;
       return `<div class="utq"><b>${i + 1}</b>${[...P.opts].map(o => `<label class="uto ${done && o === k ? 'right' : ''} ${done && v === o && !ok ? 'wrong' : ''}"><input type="radio" name="ut-${P.k}${i}" value="${o}" ${v === o ? 'checked' : ''} ${done ? 'disabled' : ''}>${o}</label>`).join('')}${done ? (ok ? ' ✅' : ' ❌') : ''}</div>`; }).join('');
     else body = P.heads.map((H, h) => `<div class="uth"><b>${bi(H.en, H.vi)}</b>${Array.from({length: H.n}, (_, i) => { const id = P.k + h + '_' + i, v = a[id] || '';
-      return `<div class="utn"><input class="tin" name="ut-${id}" value="${esc(v)}" ${done ? 'disabled' : ''} placeholder="${bi('short note', 'ghi chú ngắn')}">${done ? `<label class="selfm"><input type="checkbox" data-utself="${id}" ${(r.self || {})[id] ? 'checked' : ''}> ${bi('correct', 'đúng')}</label>` : ''}</div>`; }).join('')}
-      ${done ? `<div class="fb ok"><b>${bi('Mark scheme – accept any of these', 'Đáp án – chấp nhận các ý sau')}:</b><ul>${H.pts.map(p => `<li>${esc(p[1])}</li>`).join('')}</ul><p class="note">${bi('Tick “correct” for each note that matches a point (each point once).', 'Đánh dấu “đúng” cho mỗi ghi chú khớp một ý (mỗi ý một lần).')}</p></div>` : ''}</div>`).join('');
+      return `<div class="utn"><input class="tin" name="ut-${id}" value="${esc(v)}" ${done ? 'disabled' : ''} placeholder="${bi('short note', 'ghi chú ngắn')}">${done ? ((r.self || {})[id] ? ' ✅' : ' ⚠️') : ''}</div>`; }).join('')}
+      ${done ? `<div class="fb ok"><b>${bi('Mark scheme – accept any of these', 'Đáp án – chấp nhận các ý sau')}:</b><ul>${H.pts.map(p => `<li>${esc(p[1])}</li>`).join('')}</ul><p class="note">${bi('Marked automatically: ✅ = your note matches a point of the mark scheme (each point counts once). Compare your notes with the points above.', 'Chấm tự động: ✅ = ghi chú khớp một ý trong đáp án (mỗi ý tính một lần). Em đối chiếu với các ý ở trên.')}</p></div>` : ''}</div>`).join('');
     return `<div class="card utp"><h4>${bi(P.en, P.vi)}</h4>${body}</div>`; }).join('');
   const tries = r.tries || 0;
   const sc = done ? `<div class="card result"><h3>${bi('This try', 'Lần này')}: ${r.sc}/${r.of}</h3><p class="note">${bi('Reading + listening', 'Đọc + nghe')}: ${r.sc - r.wsc}/${r.of - 15} · ${bi('Writing', 'Viết')}: ${r.wsc}/15${r.wsc ? '' : ' (' + bi('at least ' + UT_MINW + ' words needed', 'cần viết từ ' + UT_MINW + ' từ') + ')'}<br>${bi('Tries', 'Số lần')}: <b>${tries}/${UT_MAX}</b> · ${bi('Best score (counts for CAT)', 'Điểm cao nhất (tính điểm TX)')}: <b>${r.best}/${r.of}</b></p></div>` : tries ? `<div class="card"><p class="note">${bi('Try', 'Lần')} ${tries + 1}/${UT_MAX} · ${bi('Best so far', 'Cao nhất hiện tại')}: ${r.best || 0}/${utMax(T)}</p></div>` : '';
@@ -1770,17 +1801,39 @@ function drawUtest(keep) {
    <div class="card"><div class="row"><a class="btn navy" href="${DRV(T.paper)}" target="_blank" rel="noopener">📄 ${bi('Open the test paper', 'Mở đề')}</a><a class="btn ghost" href="${DRV(T.audio)}" target="_blank" rel="noopener">🎧 ${bi('Open the audio', 'Mở file nghe')}</a></div>
    <iframe class="utaudio" src="${DRP(T.audio)}" title="Listening audio" allow="autoplay"></iframe><p class="note">${bi('Read the paper in the new tab and choose your answers here.', 'Đọc đề ở tab mới và chọn đáp án ở đây.')}</p></div>
    <form id="utform">${parts}
-   <div class="card utp"><h4>${bi('Writing', 'Viết')}</h4><p>${bi(T.writing.en, T.writing.vi)}</p><textarea name="ut-w" rows="9" ${done ? 'disabled' : ''} placeholder="${bi('Write here…', 'Viết ở đây…')}">${esc(a.w || '')}</textarea><p class="note" id="utwc">${wc(a.w)} ${bi('words', 'từ')}</p></div>
-   ${done ? '' : `<button class="btn" type="submit">${bi('Submit the unit test', 'Nộp unit test')}</button>`}</form>
+   <div class="card utp"><h4>${bi('Writing', 'Viết')}</h4><p>${bi(T.writing.en, T.writing.vi)}</p><textarea name="ut-w" rows="9" ${done ? 'disabled' : ''} placeholder="${bi('Write here…', 'Viết ở đây…')}">${esc(a.w || '')}</textarea><p class="note" id="utwc">${wc(a.w)} ${bi('words', 'từ')}</p>${done && r.wchk ? `<div class="fb ${r.wsc >= 15 ? 'ok' : 'no'}"><b>${bi('Writing checklist', 'Bảng tiêu chí bài viết')}:</b><ul class="wchk">${r.wchk.map(c => `<li>${c[0] ? '✅' : '⚠️'} ${esc(vi() ? c[2] : c[1])}<span class="fbo">${esc(vi() ? c[1] : c[2])}</span></li>`).join('')}</ul><p class="note">${r.wsc >= 15 ? bi('You did the writing task, so you get the full 15 marks. Use the ⚠️ points to improve.', 'Em đã làm bài viết nên được trọn 15 điểm. Xem các mục ⚠️ để viết tốt hơn.') : bi('Your writing is too short or repeats the same words, so it gets a low mark. Write a real answer of 120–160 words.', 'Bài viết quá ngắn hoặc lặp chữ cho đủ độ dài nên điểm thấp. Em hãy viết bài thật, 120–160 từ.')}</p></div>` : ''}</div>
+   ${done ? '' : `<div class="row formbtns"><button class="btn ghost" type="button" data-asave="1">💾 Save · Lưu bài</button><button class="btn" type="submit">${bi('Submit the unit test', 'Nộp unit test')}</button></div>`}</form>
    <div class="row brnav"><button class="btn ghost" data-au="${pk}">${bi('Unit menu', 'Về unit')}</button>${done ? (tries < UT_MAX ? `<button class="btn ghost" data-aut="redo">${bi('Try again', 'Làm lại')} (${bi('try', 'lần')} ${tries + 1}/${UT_MAX})</button>` : `<span class="note">${bi('No tries left – your best score is kept.', 'Đã hết lượt làm lại – giữ điểm cao nhất.')}</span>`) : ''}</div>`, keep);
   const ta = $a('textarea[name="ut-w"]'); if (ta) ta.oninput = () => { const e = $a('#utwc'); if (e) e.textContent = wc(ta.value) + ' ' + bi('words', 'từ'); (S.utest.a ||= {}).w = ta.value; clearTimeout(drawUtest.t); drawUtest.t = setTimeout(save, 800); };
 }
+/* reading notes are marked automatically against the mark-scheme points (each point once) */
+function noteMarks(T, a) {
+  const self = {}; T.parts.forEach(P => { if (P.type !== 'notes') return; P.heads.forEach((H, h) => { const used = new Set();
+    for (let i = 0; i < H.n; i++) { const id = P.k + h + '_' + i, v = ' ' + String(a[id] || '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ') + ' ';
+      if (v.trim().split(' ').length < 1 || !v.trim()) continue;
+      const j = H.pts.findIndex((p, k) => !used.has(k) && (p[2] || [p[0]]).some(alt => v.includes(alt) || v.includes(' ' + alt)));
+      if (j >= 0) { used.add(j); self[id] = true; } } }); });
+  return self;
+}
+/* writing: checklist feedback; a real attempt (20+ words, not repeated filler) gets the full 15 marks */
+function writeMark(T, text) {
+  const v = String(text || ''), n = CHK.words(v), all = v.toLowerCase().match(/[a-z']+/g) || [], uniq = all.length ? new Set(all).size / all.length : 0;
+  const lw = CHK.localWrite({words: '120 160', task: T.writing.en, t: T.writing.en}, v);
+  const real = n >= UT_MINW && uniq >= 0.35;
+  return {wsc: real ? 15 : Math.min(14, Math.round((lw.score || 0) * 1.5)), wchk: lw.chk.concat([[uniq >= 0.35 || !n, 'Not repeating the same words to reach the length', 'Không lặp chữ cho đủ độ dài']])};
+}
 function utScore(T, r) {
   let sc = 0, of = 0;
+  r.self = noteMarks(T, r.a || {});
   T.parts.forEach(P => { if (P.type === 'abc') { of += P.key.length; [...P.key].forEach((k, i) => { if ((r.a || {})[P.k + i] === k) sc++; }); }
-    else P.heads.forEach((H, h) => { of += H.n; for (let i = 0; i < H.n; i++) if ((r.self || {})[P.k + h + '_' + i]) sc++; }); });
-  const wsc = ((String((r.a || {}).w || '').trim().match(/\S+/g) || []).length >= UT_MINW) ? 15 : 0;
-  return {sc: sc + wsc, of: of + 15, wsc, best: Math.max(r.prevBest || 0, sc + wsc)};
+    else P.heads.forEach((H, h) => { of += H.n; for (let i = 0; i < H.n; i++) if (r.self[P.k + h + '_' + i]) sc++; }); });
+  const W = writeMark(T, (r.a || {}).w); r.wchk = W.wchk; r.auto = 2;
+  return {sc: sc + W.wsc, of: of + 15, wsc: W.wsc, best: Math.max(r.prevBest || 0, r.best || 0, sc + W.wsc)};
+}
+/* when a student opens the unit test again, anything submitted before this marking existed is marked now */
+function utRemark() {
+  const T = UTEST[curPk], r = S.utest; if (!T || !r || !r.done || r.auto === 2) return 0;
+  Object.assign(r, utScore(T, r)); save(); return 1;
 }
 function submitUtest() {
   const T = UTEST[curPk], f = $a('#utform'); if (!T || !f) return;
@@ -1791,7 +1844,10 @@ function submitUtest() {
   Object.assign(r, utScore(T, r)); save(); R.stats[curPk] = subjStats(); save(); toast(bi('Unit test submitted', 'Đã nộp unit test')); scrollTo(0, 0); drawUtest();
 }
 document.addEventListener('submit', e => { if (e.target.id === 'utform') { e.preventDefault(); submitUtest(); } }, true);
-document.addEventListener('change', e => { const id = e.target.dataset && e.target.dataset.utself; if (!id || !S.utest) return; if (pkClosed(curPk)) { e.target.checked = !e.target.checked; closedToast(); return; } (S.utest.self ||= {})[id] = e.target.checked; Object.assign(S.utest, utScore(UTEST[curPk], S.utest)); save(); draw(true); });
+function saveUtForm() { const f = $a('#utform'); if (!f || !S.utest || S.utest.done) return; const a = (S.utest.a ||= {}); new FormData(f).forEach((v, k) => { a[k.replace(/^ut-/, '')] = String(v); }); save(); }
+let utT = null;
+document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#utform')) saveUtForm(); });
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#utform')) { clearTimeout(utT); utT = setTimeout(saveUtForm, 500); } });
 
 /* ---------- leaderboard + CAT ---------- */
 function subChips(r, W, k, warn) {
@@ -1860,7 +1916,7 @@ function afterAnswer() {
   if (page === 'br') { const b = UNITS[curPk].branches[curB], t = brStat(b), q = $a('#qbar'); if (q) q.innerHTML = qbarHtml(t); if (t.done && !(TMP.brDone || {})[curPk + curB]) { (TMP.brDone ||= {})[curPk + curB] = 1; toast(bi('Branch ' + b.no + ' complete!', 'Hoàn thành nhánh ' + b.no + '!')); R.stats[curPk] = subjStats(); save(); } }
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-arena],[data-an],[data-as],[data-aw],[data-aw2],[data-au],[data-ab],[data-am],[data-amt],[data-al],[data-aout],[data-aut],[data-autest],[data-aqr],[data-abw]'); if (!b) return;
+  const b = e.target.closest('[data-arena],[data-an],[data-as],[data-aw],[data-aw2],[data-au],[data-ab],[data-am],[data-amt],[data-al],[data-aout],[data-aut],[data-autest],[data-aqr],[data-abw],[data-asave]'); if (!b) return;
   if (b.dataset.arena !== undefined) { e.preventDefault(); e.stopPropagation(); on('home'); return; }
   if (!b.closest('#arena')) return;
   e.preventDefault();
@@ -1872,10 +1928,11 @@ document.addEventListener('click', e => {
   else if (b.dataset.au) openUnit(b.dataset.au);
   else if (b.dataset.ab) { curB = +b.dataset.ab; page = 'br'; draw(); }
   else if (b.dataset.am) { testKind = 'mk'; const U = UNITS[curPk]; if (!(unitBrDone(curPk) || isTest())) { toast(bi('Finish all the theory quizzes first.', 'Hãy làm xong các quiz lý thuyết trước.')); return; } mockMode = b.dataset.am; page = 'mock'; draw(); }
-  else if (b.dataset.amt === 'start') { const K = tk(UNITS[curPk]); if (pkClosed(curPk)) { closedToast(); return; } if (((S[K.st] || {}).tries || 0) >= MAXT) return; S[K.st] = Object.assign(S[K.st] || {}, {run: {end: Date.now() + 25 * 60000}, rev: null}); save(); drawMock(); }
+  else if (b.dataset.amt === 'start') { const K = tk(UNITS[curPk]); if (pkClosed(curPk)) { closedToast(); return; } if (((S[K.st] || {}).tries || 0) >= MAXT) return; S[K.st] = Object.assign(S[K.st] || {}, {run: {left: TEST_MS, ans: {}}, rev: null}); save(); drawMock(); }
   else if (b.dataset.autest) { testKind = 'ut'; mockMode = 't'; page = 'mock'; draw(); }
   else if (b.dataset.aqr) { if (pkClosed(curPk)) { closedToast(); return; } const q = quizInfo(curPk); if (!q.canRedo) return; S.qz = {tries: q.arch + 1, best: Math.max((S.qz || {}).best || 0, q.cur)}; quizIds(curPk).forEach(id => { delete S.ans[id]; }); save(); toast(bi('Attempt ' + (q.attempt + 1) + ' started – your best score is kept.', 'Bắt đầu lần ' + (q.attempt + 1) + ' – điểm cao nhất vẫn được giữ.')); drawUnit(); }
   else if (b.dataset.al) { R.lang = b.dataset.al; save(); draw(true); }
+  else if (b.dataset.asave) { saveTestForm(); saveUtForm(); save(); if (GAS && R.name) gasPush(); toast(bi('✅ Saved – you can come back and continue any time.', '✅ Đã lưu bài – em có thể quay lại làm tiếp bất cứ lúc nào.')); }
   else if (b.dataset.aut) { if (b.dataset.aut === 'redo') { const o = S.utest || {}; if ((o.tries || 0) >= UT_MAX) return; S.utest = {a: o.a, tries: o.tries, best: o.best, of: o.of}; } page = 'utest'; save(); draw(); }
   else if (b.dataset.aout !== undefined) { gasPush(); R.name = ''; drawLogin(); }
 }, true);
@@ -1904,6 +1961,22 @@ nameModal = function (then) { if (GAS) { R.name = ''; document.getElementById('a
 const _gasSwitch = gasSwitch;
 gasSwitch = async function (name, then) { const r = await _gasSwitch(name, then); markDay(); if (isOn()) { if (curPk) useUnit(curPk); draw(); } return r; };
 window.__uts = unitTaskStats;
+/* leaving the page: save everything now */
+const flushAll = () => { try { saveTestForm(); saveUtForm(); save(); if (GAS && R.name) gasPush(); } catch (e) {} };
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushAll(); else checkVersion(); });
+window.addEventListener('pagehide', flushAll);
+/* a new version on the server: offer to update (answers are saved first) */
+const BUILD = '1798543475';
+let verShown = false;
+async function checkVersion() {
+  if (verShown || BUILD.startsWith('__')) return;
+  try { const r = await fetch('version.json?t=' + Date.now(), {cache: 'no-store'}); if (!r.ok) return; const j = await r.json();
+    if (j && j.build && String(j.build) !== BUILD) { verShown = true; const d = document.createElement('div'); d.className = 'newver';
+      d.innerHTML = '<b>✨ Có bản cập nhật mới · New version</b><button class="btn">Update · Cập nhật</button>';
+      d.querySelector('button').onclick = async () => { d.querySelector('button').textContent = '…'; flushAll(); try { if (GAS && R.name) await gasPush(); } catch (e) {} location.reload(); };
+      document.body.appendChild(d); } } catch (e) {}
+}
+setInterval(checkVersion, 3 * 60000); setTimeout(checkVersion, 20000);
 window.ARENA = {on, off, draw, q: id => QBY[id], R: () => R, S: () => S, uts: pk => unitTaskStats(pk)};
 on('home');
 })();
