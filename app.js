@@ -1752,7 +1752,7 @@ function submitTest() {
     if (!K.ut && !st.c && g) recordSingle(q, key, good);
   });
   const n = K.ids.filter(id => QBY[id]).length, p = Math.round(ok / n * 100);
-  markWork();
+  markWork(); pend((K.ut ? 'unit test ' : 'mock test ') + ok + '/' + n);
   S[K.st] = {rev: {ok, n, res, give, at: Date.now()}, last: p, best: Math.max(p, mk.best || 0), bestN: Math.max(ok, mk.bestN || 0), tries: (mk.tries || 0) + 1};
   clearInterval(timerT); checkMissions(); save(); R.stats[curPk] = subjStats(); save();
   toast(bi('Submitted: ', 'Đã nộp: ') + ok + '/' + n);
@@ -1841,7 +1841,7 @@ function submitUtest() {
   if (pkClosed(curPk)) { closedToast(); return; }
   const o = S.utest || {}; if ((o.tries || 0) >= UT_MAX) return; markWork();
   const r = S.utest = {a, done: Date.now(), self: {}, tries: (o.tries || 0) + 1, prevBest: o.best || 0};
-  Object.assign(r, utScore(T, r)); save(); R.stats[curPk] = subjStats(); save(); toast(bi('Unit test submitted', 'Đã nộp unit test')); scrollTo(0, 0); drawUtest();
+  Object.assign(r, utScore(T, r)); pend('unit test ' + r.sc + '/' + r.of); save(); R.stats[curPk] = subjStats(); save(); toast(bi('Unit test submitted', 'Đã nộp unit test')); scrollTo(0, 0); drawUtest();
 }
 document.addEventListener('submit', e => { if (e.target.id === 'utform') { e.preventDefault(); submitUtest(); } }, true);
 function saveUtForm() { const f = $a('#utform'); if (!f || !S.utest || S.utest.done) return; const a = (S.utest.a ||= {}); new FormData(f).forEach((v, k) => { a[k.replace(/^ut-/, '')] = String(v); }); save(); }
@@ -1961,12 +1961,14 @@ nameModal = function (then) { if (GAS) { R.name = ''; document.getElementById('a
 const _gasSwitch = gasSwitch;
 gasSwitch = async function (name, then) { const r = await _gasSwitch(name, then); markDay(); if (isOn()) { if (curPk) useUnit(curPk); draw(); } return r; };
 window.__uts = unitTaskStats;
+/* for the parent report: the 3 tasks of every unit, recomputed from a student's saved work */
+window.__report = () => { const cur = BC.P && BC.P.key, out = {}; WEEKS.forEach(W => Object.entries(W.units).forEach(([sid, pk]) => { if (!R.subj[PACKS[pk].store]) { out[pk] = {w: W.w, sid, tasks: [0, 0, 0].map((_, i) => ({done: false, pct: 0})), score: 0}; return; } useUnit(pk); const T = taskList(pk); out[pk] = {w: W.w, sid, tasks: T.map(t => ({done: !!t.done, pct: Math.round(t.pct * 100)})), score: Math.round(T.reduce((a, t) => a + t.pct, 0) / 3 * 100)}; })); if (cur) activate(cur); return {units: out, wd: R.wd || []}; };
 /* leaving the page: save everything now */
 const flushAll = () => { try { saveTestForm(); saveUtForm(); save(); if (GAS && R.name) gasPush(); } catch (e) {} };
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushAll(); else checkVersion(); });
 window.addEventListener('pagehide', flushAll);
 /* a new version on the server: offer to update (answers are saved first) */
-const BUILD = '1798543475';
+const BUILD = '1798543831';
 let verShown = false;
 async function checkVersion() {
   if (verShown || BUILD.startsWith('__')) return;
