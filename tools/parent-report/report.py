@@ -16,7 +16,7 @@ SUBJ = [('math', 'Toán', '#2f6fde'), ('sci', 'Science', '#8a4fd8'), ('eng', 'ES
 LOGMAP = [('Toán', 'math'), ('Science', 'sci'), ('English', 'eng'), ('Business', 'bus')]
 TASKS = ['Quiz', 'Mock', 'Unit test']
 WDAY = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật']
-DEADLINE = '23:59 Chủ nhật 03/01/2027'
+DEADLINE = '23:59 thứ Ba 05/01/2027'
 FOOT = 'Đây là tin nhắn tự động của 9I1 Learning Arena. Nếu Quý Phụ huynh thấy phiền, có thể nhắn Ms. Sunny để ngưng cập nhật.'
 
 def days(a, b):
@@ -57,9 +57,17 @@ def card(name, rep, act, a, b, final):
             dots = ''.join(f'<span class="dot {"y" if t["done"] else "n"}">{"✓" if t["done"] else "✗"} {TASKS[i]}</span>' for i, t in enumerate(u['tasks']))
             cells.append(f'<td><b class="{"full" if k == 3 else "part" if k else "zero"}">{k}/3 nhiệm vụ</b> · {u["score"]}%<div class="dots">{dots}</div></td>')
         prog.append(f'<tr><td class="sub" style="border-left:8px solid {c}">{esc(n)}</td>{"".join(cells)}</tr>')
+    catrows = []; cat = (rep.get('cat') or [{}])[0]; cv = []
+    for s, n, c in SUBJ:
+        w2 = next((u for u in units.values() if u['w'] == 2 and u['sid'] == s), {}); w3 = next((u for u in units.values() if u['w'] == 3 and u['sid'] == s), {})
+        m = ((cat.get('subj') or {}).get(s) or {}).get('mark')
+        if m is not None: cv.append(m)
+        mk = '—' if m is None else f'{m:.1f}'
+        cls = 'a' if m is not None and m >= 8 else 'b' if m is not None and m >= 6.5 else 'c' if m is not None and m >= 5 else 'd'
+        catrows.append(f'<tr><td class="sub" style="border-left:8px solid {c}">{esc(n)}</td><td>{w2.get("week", 0)}%</td><td>{w3.get("week", 0)}%</td><td><span class="mark {cls}">{mk}</span></td></tr>')
     left = total - done
     if final:
-        warn = f'<div class="warn"><b>⚠️ Ngày mai 03/01 là hạn chót.</b> Con cần hoàn thành tất cả bài trước 23:59. Sau hạn, điểm hiện tại sẽ được tính luôn là điểm thường xuyên, không thể làm lại hay gỡ điểm.<br><small>Con còn {left} nhiệm vụ chưa xong.</small></div>' if left else '<div class="good">🎉 Con đã hoàn thành tất cả nhiệm vụ của Tuần 2 và Tuần 3.</div>'
+        warn = f'<div class="warn"><b>⚠️ Hạn chót là {DEADLINE}.</b> Con cần hoàn thành tất cả bài trước hạn. Sau hạn, điểm hiện tại sẽ được tính luôn là điểm thường xuyên, không thể làm lại hay gỡ điểm.<br><small>Con còn {left} nhiệm vụ chưa xong.</small></div>' if left else '<div class="good">🎉 Con đã hoàn thành tất cả nhiệm vụ của Tuần 2 và Tuần 3.</div>'
     else:
         warn = f'<div class="warn"><b>⚠️ Con còn {left} nhiệm vụ chưa hoàn thành.</b> Hạn chót: {DEADLINE}. Sau hạn hệ thống tự khóa, không ghi điểm.</div>' if left else '<div class="good">🎉 Con đã hoàn thành tất cả nhiệm vụ của Tuần 2 và Tuần 3.</div>'
     da, db = dt.date.fromisoformat(a), dt.date.fromisoformat(b)
@@ -71,7 +79,10 @@ def card(name, rep, act, a, b, final):
 <h2>Hoạt động từng ngày</h2><table class="act">{"".join(rows)}</table>
 <h2>Tiến độ nhiệm vụ <small>(mỗi môn mỗi tuần có 3 nhiệm vụ)</small></h2>
 <table class="prog"><tr><th>Môn</th><th>Tuần 2</th><th>Tuần 3</th></tr>{"".join(prog)}</table>
-<p class="sum">Đã hoàn thành <b>{done}/{total}</b> nhiệm vụ</p>{warn}
+<p class="sum">Đã hoàn thành <b>{done}/{total}</b> nhiệm vụ</p>
+<h2>Điểm thường xuyên (tạm tính) <small>= trung bình điểm Tuần 2 và Tuần 3, thang 10</small></h2>
+<table class="prog cat"><tr><th>Môn</th><th>Tuần 2</th><th>Tuần 3</th><th>Điểm TX /10</th></tr>{"".join(catrows)}</table>
+<p class="note2">Điểm tuần = trung bình điểm cao nhất của 3 nhiệm vụ (+10% nếu làm bài đủ 7 ngày). Điểm còn thay đổi đến hạn chót {DEADLINE}.</p>{warn}
 <p class="foot">{FOOT}</p></div></body></html>'''
 
 async def main():
