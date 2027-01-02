@@ -22,6 +22,9 @@ const WEEKS = [
 ];
 const CATS = [{n: 1, weeks: [2, 3]}, {n: 2, weeks: [4]}];
 const CAT_SUBJ = ['Business', 'Toán', 'Science', 'English'];
+/* optional Midterm 3 review (100 questions, Week 3 Science): finishing it adds 1.5 points (15%) to Science CAT 1, max 10 */
+const REV = {pk: 'science2', cat: 1, subj: 'Science', add: 1.5};
+const revDone_ = st => { const r = st && st[REV.pk] && st[REV.pk].rv; return !!(r && r.n && r.ans >= r.n); };
 const GRACE_MIN = 30;
 const isTester_ = n => /\(test\)/i.test(n || '');
 const weekClosedAt_ = W => new Date(W.to + 'T23:59:59+07:00').getTime() + GRACE_MIN * 60000;
@@ -136,7 +139,7 @@ function getBoard() {
       if (r[1]) last = new Date(r[1]).toISOString();
       try {
         const R = JSON.parse(r.slice(2).join(''));
-        Object.keys(R.stats || {}).forEach(k => { const s = R.stats[k] || {}; stats[k] = {pct: s.pct || 0, acc: s.acc == null ? null : s.acc, sc: s.sc || 0, weak: s.weak || [], u: s.u || 0, up: s.up || 0, w: s.w || 0, l: s.l || 0, a: s.a == null ? null : s.a, st: s.st || 0, t: s.t || []}; });
+        Object.keys(R.stats || {}).forEach(k => { const s = R.stats[k] || {}; stats[k] = {pct: s.pct || 0, acc: s.acc == null ? null : s.acc, sc: s.sc || 0, weak: s.weak || [], u: s.u || 0, up: s.up || 0, w: s.w || 0, l: s.l || 0, a: s.a == null ? null : s.a, st: s.st || 0, t: s.t || [], rv: s.rv || null}; });
         days = (R.days || []).slice(-40); wd = (R.wd || []).slice(-60);
         subjMd = {}; Object.keys(R.subj || {}).forEach(k => subjMd[k] = {md: (R.subj[k] || {}).md || {}});
         xp = Object.keys(R.subj || {}).reduce((a, k) => a + ((R.subj[k] || {}).xp || 0), 0);
@@ -237,6 +240,7 @@ function refreshOverview() {
 function cwHeaders_() {
   const h = ['Học sinh'];
   WEEKS.filter(W => Object.keys(W.units).length).forEach(W => { CAT_SUBJ.forEach(c => h.push('Tuần ' + W.w + ' · ' + c + ' (% điểm tuần)')); h.push('Tuần ' + W.w + ' · ngày làm bài (/7)', 'Tuần ' + W.w + ' · thưởng +10%'); });
+  h.push('Ôn Midterm 3 (100 câu) · đã làm', 'Thưởng +15% CAT 1 Science');
   CATS.forEach(C => CAT_SUBJ.forEach(c => h.push('CAT ' + C.n + ' (Tuần ' + C.weeks.join('+') + ') · ' + c + ' /10')));
   return h;
 }
@@ -251,7 +255,17 @@ function updateCw_(name, R) {
   const score = (W, c) => { const pk = W.units[c]; if (!pk) return null; return Math.min(100, ((st[pk] && st[pk].w) || 0) + (days(W) >= 7 ? 10 : 0)); };
   const row = [name];
   WEEKS.filter(W => Object.keys(W.units).length).forEach(W => { const open = today >= W.from; CAT_SUBJ.forEach(c => row.push(open ? score(W, c) : '')); row.push(open ? days(W) : '', open ? (days(W) >= 7 ? 'Có' : 'Chưa') : ''); });
-  CATS.forEach(C => CAT_SUBJ.forEach(c => { const v = WEEKS.filter(W => C.weeks.indexOf(W.w) >= 0 && W.units[c] && today >= W.from).map(W => score(W, c)); row.push(v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) / 10 : ''); }));
+  const rv = (st[REV.pk] && st[REV.pk].rv) || null, rb = revDone_(st);
+  row.push(rv ? rv.ans + '/' + rv.n : '', rb ? 'Có' : 'Chưa');
+  CATS.forEach(C => CAT_SUBJ.forEach(c => { const v = WEEKS.filter(W => C.weeks.indexOf(W.w) >= 0 && W.units[c] && today >= W.from).map(W => score(W, c)); const bonus = C.n === REV.cat && c === REV.subj && rb ? REV.add : 0; row.push(v.length ? Math.min(10, Math.round(v.reduce((a, b) => a + b, 0) / v.length) / 10 + bonus) : ''); }));
   const r = rowOf_(s, name, true);
   s.getRange(r, 1, 1, row.length).setValues([row]);
+}
+
+/* Rebuild every row of the DiemTX tab from the saved data (run once after the column layout changes). */
+function rebuildDiemTX() {
+  const d = sh_('Data'), n = d.getLastRow(), w = Math.max(d.getLastColumn(), 3);
+  const rows = n >= 2 ? d.getRange(2, 1, n - 1, w).getValues() : [];
+  const s = sh_('DiemTX'); if (s && s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, s.getLastColumn()).clearContent();
+  rows.forEach(r => { if (!r[0]) return; try { updateCw_(r[0], JSON.parse(r.slice(2).join(''))); } catch (e) {} });
 }

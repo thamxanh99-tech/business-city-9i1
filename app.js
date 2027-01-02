@@ -698,6 +698,7 @@ function chipSrc(q) {
   const qq = qt(q);
   if (q.src === 'Coursebook') return `<span class="chip cb">${t('src_cb')} ${t('p')} ${esc(q.pg)}</span>`;
   if (q.src === 'Workbook') return `<span class="chip wb">${t('src_wb')} ${t('p')} ${esc(q.pg)}</span>`;
+  if (q.rv) return `<span class="chip wb">${q.sec === 'A' ? (L() === 'vi' ? 'Đề Midterm 3 (viết lại)' : 'Midterm 3 paper (reworded)') : (L() === 'vi' ? 'Ôn tập Midterm 3' : 'Midterm 3 review')}</span>`;
   if (q.src && q.src !== 'App-written') return `<span class="chip wb">${esc(q.src)} ${t('p')} ${esc(q.pg)}</span>`;
   return `<span class="chip app">${t('src_app')}</span>`;
 }
@@ -1413,6 +1414,11 @@ const CATS = [
   {n: 2, weeks: [4], from: '2027-01-04', to: '2027-01-10'}
 ];
 const MAXT = 3, BONUS = 10, BONUS_DAYS = 7, LRN_WARN = 50, ACC_WARN = 60;
+/* optional Midterm 3 review (Week 3 Science): finishing all questions adds 15% (1.5 points) to Science CAT 1 */
+const REV = {pk: 'science2', cat: 1, sid: 'sci', add: 1.5, due: '2027-01-05'};
+const revIds = () => Object.values(QALL).filter(q => q.rv).map(q => q.id);
+function revInfo() { const ids = revIds(); let ans = 0, cor = 0; ids.forEach(id => { const f = ansF('rv:' + id); if (f != null) { ans++; cor += f; } }); return {n: ids.length, ans, cor, done: ids.length > 0 && ans === ids.length}; }
+const revDone = st => { const r = statOf(st, REV.pk).rv; return !!(r && r.n && r.ans >= r.n); };
 const DAY = 86400000;
 const today = () => new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Ho_Chi_Minh'}).format(new Date());
 const dnum = s => Math.round(new Date(s + 'T00:00:00Z').getTime() / DAY);
@@ -1461,7 +1467,7 @@ function unitTaskStats(pk) {
   const T = [quizInfo(pk), mockInfo(pk), utInfo(pk)];
   const answered = T[0].ans + T[1].ans + (T[2].tries ? T[2].n : 0), correct = T[0].cor + T[1].cor + (T[2].tries ? T[2].bestN : 0);
   return {w: Math.round(T.reduce((a, t) => a + t.pct, 0) / 3 * 100), l: Math.round(T.reduce((a, t) => a + t.learned, 0) / 3 * 100), a: answered ? Math.round(correct / answered * 100) : null,
-    st: Math.round(T[0].bestN + T[1].bestN + T[2].bestN) + 5 * T.filter(t => t.done).length, t: T.map(t => Math.round(t.pct * 100))};
+    st: Math.round(T[0].bestN + T[1].bestN + T[2].bestN) + 5 * T.filter(t => t.done).length, t: T.map(t => Math.round(t.pct * 100)), ...(pk === REV.pk ? (() => { const r = revInfo(), o = (R.stats[pk] || {}).rv || {}; return {rv: {n: r.n, ans: r.ans, cor: Math.round(r.cor), d: r.done ? (o.d || today()) : null}}; })() : {})};
 }
 function taskList(pk) {
   const q = quizInfo(pk), m = mockInfo(pk), u = utInfo(pk);
@@ -1487,13 +1493,14 @@ function catMark(C, st, wd, sid) {
   const ws = WEEKS.filter(W => C.weeks.includes(W.w) && W.units[sid] && today() >= W.open);
   if (!ws.length) return {mark: null, avg: 0, part: false, n: 0};
   const vals = ws.map(W => subjWeek(W, sid, st, wd)), avg = vals.reduce((a, b) => a + b, 0) / vals.length;
-  return {avg, mark: avg / 10, n: ws.length, vals, part: ws.length < C.weeks.length};
+  const rb = C.n === REV.cat && sid === REV.sid && revDone(st) ? REV.add : 0;
+  return {avg, mark: Math.min(10, avg / 10 + rb), rb, n: ws.length, vals, part: ws.length < C.weeks.length};
 }
 const band = v => v == null ? 'na' : v >= 8 ? 'a' : v >= 6.5 ? 'b' : v >= 5 ? 'c' : 'd';
 const markPill = v => `<span class="mark ${band(v)}">${v == null ? '—' : v.toFixed(1)}</span>`;
 function refreshStats() {
   const cur = BC.P && BC.P.key, grp = Object.assign({}, R.grp || {}); let ch = false;
-  PACK_KEYS.forEach(k => { if (R.subj[PACKS[k].store]) { activate(k); const st = subjStats(); const o = R.stats[k] || {}; if (st.w !== o.w || st.l !== o.l || st.a !== o.a || st.st !== o.st) ch = true; R.stats[k] = st; } });
+  PACK_KEYS.forEach(k => { if (R.subj[PACKS[k].store]) { activate(k); const st = subjStats(); const o = R.stats[k] || {}; if (st.w !== o.w || st.l !== o.l || st.a !== o.a || st.st !== o.st || JSON.stringify(st.rv) !== JSON.stringify(o.rv)) ch = true; R.stats[k] = st; } });
   if (cur) activate(cur);
   R.grp = grp;
   return ch;
@@ -1576,7 +1583,8 @@ function catNote() {
    <li>${bb('Each task (theory quiz, mock test, unit test) can be done up to 3 times – your best score counts.', 'Mỗi nhiệm vụ (quiz lý thuyết, mock test, unit test) làm tối đa 3 lần, lấy điểm cao nhất.')}</li>
    <li>${bb('Week score = average of the best scores of the 3 tasks.', 'Điểm tuần = trung bình điểm cao nhất của 3 nhiệm vụ.')}</li>
    <li>${bb('Bonus +10% (max 100%) if you do work on 7 different days in the week. Only logging in does not count.', 'Thưởng +10% (tối đa 100%) nếu em làm bài đủ 7 ngày khác nhau trong tuần. Chỉ đăng nhập mà không làm thì không tính.')}</li>
-   <li>${bb('Coursework (CAT), marked out of 10: Column 1 = average of Week 2 and Week 3 (deadline 23:59 Tuesday 05/01/2027).', 'Điểm thường xuyên CAT, thang điểm 10: Cột 1 = trung bình Tuần 2 và Tuần 3 (hạn chót 23:59 thứ Ba 05/01/2027).')}</li></ul></div>`;
+   <li>${bb('Coursework (CAT), marked out of 10: Column 1 = average of Week 2 and Week 3 (deadline 23:59 Tuesday 05/01/2027).', 'Điểm thường xuyên CAT, thang điểm 10: Cột 1 = trung bình Tuần 2 và Tuần 3 (hạn chót 23:59 thứ Ba 05/01/2027).')}</li>
+   <li>${bb('Bonus: finish the optional “Midterm 3 review – 100 questions” (Week 3 · Science C2 · Optional revision) before the deadline to get +15% (+1.5 points) on Science CAT 1 (max 10).', 'Thưởng: làm hết bài tự chọn “Ôn Midterm 3 – 100 câu” (Tuần 3 · Science C2 · Ôn tập tự chọn) trước hạn chót được cộng 15% (+1,5 điểm) vào điểm thường xuyên CAT 1 môn Science (tối đa 10).')}</li></ul></div>`;
 }
 function weekRange(W) { return dmy(W.open) + ' – ' + dmy(W.close); }
 function drawHome() {
@@ -1650,17 +1658,33 @@ function drawUnit() {
   ${UTEST[pk] ? utCard(pk) : utCard2(pk)}`);
 }
 function readCard(s) {
-  return `<div class="card readc" style="border-left:6px solid ${s.col}"><b>📖 ${bi('Optional revision · not scored', 'Ôn tập tự chọn · không tính điểm')}</b><p class="note">${bi('Read the whole unit before your test: the bilingual interactive book and the key knowledge (key terms, summary).', 'Đọc lại cả unit trước khi kiểm tra: sách tương tác song ngữ và kiến thức trọng tâm (thuật ngữ, tóm tắt).')}</p><div class="row"><button class="btn ghost" data-ard="book">📘 ${bi('Bilingual book', 'Sách song ngữ')}</button><button class="btn ghost" data-ard="kk">🔑 ${bi('Key knowledge', 'Kiến thức trọng tâm')}</button></div></div>`;
+  return `<div class="card readc" style="border-left:6px solid ${s.col}"><b>📖 ${curPk === REV.pk && revIds().length ? bi('Optional revision · bonus +15% Science CAT', 'Ôn tập tự chọn · thưởng +15% điểm TX Science') : bi('Optional revision · not scored', 'Ôn tập tự chọn · không tính điểm')}</b><p class="note">${bi('Read the whole unit before your test: the bilingual interactive book and the key knowledge (key terms, summary).', 'Đọc lại cả unit trước khi kiểm tra: sách tương tác song ngữ và kiến thức trọng tâm (thuật ngữ, tóm tắt).')}</p><div class="row"><button class="btn ghost" data-ard="book">📘 ${bi('Bilingual book', 'Sách song ngữ')}</button><button class="btn ghost" data-ard="kk">🔑 ${bi('Key knowledge', 'Kiến thức trọng tâm')}</button>${curPk === REV.pk && revIds().length ? `<button class="btn" data-ard="rv">📝 ${bi('Midterm 3 review · 100 questions', 'Ôn Midterm 3 · 100 câu')}</button>` : ''}</div>${curPk === REV.pk && revIds().length ? revBadge() : ''}</div>`;
 }
+function revBadge() { const r = revInfo(); return `<p class="note" style="margin-top:8px">⭐ ${bi(`Finish all ${r.n} review questions to get <b>+15% on Science CAT 1</b>. Progress: <b>${r.ans}/${r.n}</b>${r.done ? ' ✅' : ''}`, `Làm hết ${r.n} câu ôn tập được <b>+15% điểm thường xuyên Science (CAT 1)</b>. Tiến độ: <b>${r.ans}/${r.n}</b>${r.done ? ' ✅' : ''}`)}</p>`; }
 function drawRead(keep) {
   const pk = curPk, U = UNITS[pk]; if (!U) { page = 'chal'; return drawChal(); }
   useUnit(pk); const s = SUBJ.find(x => x.id === U.sid), tab = TMP.readTab || 'book';
   const ids = [...new Set(U.branches.flatMap(b => b.subs))];
-  const tabs = `<div class="tabs"><button class="tab${tab === 'book' ? ' on' : ''}" data-ard="book" style="${tab === 'book' ? 'background:' + s.col : ''}">📘 ${bi('Bilingual book', 'Sách song ngữ')}</button><button class="tab${tab === 'kk' ? ' on' : ''}" data-ard="kk" style="${tab === 'kk' ? 'background:' + s.col : ''}">🔑 ${bi('Key knowledge', 'Kiến thức trọng tâm')}</button></div>`;
+  const tabs = `<div class="tabs"><button class="tab${tab === 'book' ? ' on' : ''}" data-ard="book" style="${tab === 'book' ? 'background:' + s.col : ''}">📘 ${bi('Bilingual book', 'Sách song ngữ')}</button><button class="tab${tab === 'kk' ? ' on' : ''}" data-ard="kk" style="${tab === 'kk' ? 'background:' + s.col : ''}">🔑 ${bi('Key knowledge', 'Kiến thức trọng tâm')}</button>${pk === REV.pk && revIds().length ? `<button class="tab${tab === 'rv' ? ' on' : ''}" data-ard="rv" style="${tab === 'rv' ? 'background:' + s.col : ''}">📝 ${bi('Midterm 3 review', 'Ôn Midterm 3')}</button>` : ''}</div>`;
   let body;
   if (tab === 'book') body = ids.map(id => SUB[id]).filter(Boolean).map(x => `<section class="card theory"><h3>${x.no ? esc(x.no) + ' · ' : ''}${esc(tx(x))}</h3>${blocksHtml(x.blocks, true)}</section>`).join('') || `<p class="note">${bi('No reading for this unit yet.', 'Unit này chưa có bài đọc.')}</p>`;
+  else if (tab === 'rv' && pk === REV.pk) body = revBody();
   else { let tt = ''; try { tt = BC.vocab && BC.vocab.length ? termTable() : ''; } catch (e) { tt = termCards(ids); } body = `<div class="card">${tt || termCards(ids)}</div>${summaryHtml()}`; }
-  shell(`${unitHead(pk, bi('Optional revision', 'Ôn tập tự chọn'))}<p class="note">${bi('Reading only – nothing here changes your score.', 'Chỉ để đọc ôn – phần này không ảnh hưởng điểm.')}</p>${tabs}${body}<div class="row brnav"><button class="btn ghost" data-au="${pk}">${bi('Unit menu', 'Về unit')}</button><button class="btn" data-ab="0">${bi('Go to Task 1', 'Sang Nhiệm vụ 1')} →</button></div>`, keep);
+  shell(`${unitHead(pk, bi('Optional revision', 'Ôn tập tự chọn'))}<p class="note">${tab === 'rv' ? bi('Optional: finish all questions before 23:59 Tue 05/01 to get +15% on Science CAT 1.', 'Tự chọn: làm hết các câu trước 23:59 thứ Ba 05/01 để được +15% điểm thường xuyên Science (CAT 1).') : bi('Reading only – nothing here changes your score.', 'Chỉ để đọc ôn – phần này không ảnh hưởng điểm.')}</p>${tabs}${body}<div class="row brnav"><button class="btn ghost" data-au="${pk}">${bi('Unit menu', 'Về unit')}</button><button class="btn" data-ab="0">${bi('Go to Task 1', 'Sang Nhiệm vụ 1')} →</button></div>`, keep);
+  if (tab === 'rv' && pk === REV.pk) markDrafts(revIds().filter(id => revSec(id) === (TMP.rvSec || 'A')).map(id => 'rv:' + id));
+}
+const RV_SECS = [['A', 'Midterm paper (1–30)', 'Đề Midterm (1–30)'], ['B', 'C1 States of matter (31–65)', 'C1 Trạng thái chất (31–65)'], ['C', 'C2 Atoms, elements & compounds (66–100)', 'C2 Nguyên tử, nguyên tố, hợp chất (66–100)']];
+const revSec = id => (QALL[id] || {}).sec || 'A';
+function revBody() {
+  const ids = revIds(); ids.forEach(id => { QBY[id] = QALL[id]; });
+  const r = revInfo(), sec = TMP.rvSec || 'A', qs = ids.filter(id => revSec(id) === sec).map(id => QALL[id]);
+  const secN = k => { const x = ids.filter(id => revSec(id) === k); return `${x.filter(id => ansF('rv:' + id) != null).length}/${x.length}`; };
+  const t = {n: r.ans, of: r.n, sc: r.ans ? Math.round(r.cor / r.ans * 100) : 0, done: r.done};
+  return `<div class="card" style="border-left:6px solid #f5b400"><b>⭐ ${bi('Bonus +15% on Science CAT 1', 'Thưởng +15% điểm thường xuyên Science (CAT 1)')}</b><p class="note">${bi('Answer all 100 questions (any score) before 23:59 Tuesday 05/01. Questions 1–30 are the Midterm 3 paper, reworded.', 'Trả lời hết 100 câu (không yêu cầu điểm) trước 23:59 thứ Ba 05/01. Câu 1–30 là đề Midterm 3 được viết lại.')}</p>${r.done ? `<p class="donechip">✅ ${bi('Done – bonus unlocked!', 'Hoàn thành – đã nhận thưởng!')}</p>` : ''}</div>
+   <div class="qbar" id="qbar">${qbarHtml(t)}</div>
+   <div class="tabs">${RV_SECS.map(([k, en, v]) => `<button class="tab${k === sec ? ' on' : ''}" data-arv="${k}" style="${k === sec ? 'background:#f5b400;color:#1c2540' : ''}">${bi(en, v)} · ${secN(k)}</button>`).join('')}</div>
+   <div class="quiz">${qs.map(q => qCard(q, 'rv')).join('')}</div>
+   <div class="row savebar"><button class="btn ghost" data-asave="1">💾 Save · Lưu bài</button>${RV_SECS.findIndex(x => x[0] === sec) < 2 ? `<button class="btn" data-arv="${RV_SECS[RV_SECS.findIndex(x => x[0] === sec) + 1][0]}">${bi('Next part', 'Phần tiếp')} →</button>` : ''}</div>`;
 }
 function utCard2(pk) {
   const u = utInfo(pk);
@@ -1926,10 +1950,12 @@ function on(p) {
 function off() {}
 const isOn = () => document.body.classList.contains('arena-on');
 function afterAnswer() {
+  if (page === 'read' && TMP.readTab === 'rv') { const r = revInfo(), q = $a('#qbar'); if (q) q.innerHTML = qbarHtml({n: r.ans, of: r.n, sc: r.ans ? Math.round(r.cor / r.ans * 100) : 0, done: r.done});
+    if (r.done && !TMP.rvDone) { TMP.rvDone = 1; toast(bi('🎉 Review complete – +15% on Science CAT 1!', '🎉 Hoàn thành ôn tập – được +15% điểm thường xuyên Science!')); } }
   if (page === 'br') { const b = UNITS[curPk].branches[curB], t = brStat(b), q = $a('#qbar'); if (q) q.innerHTML = qbarHtml(t); if (t.done && !(TMP.brDone || {})[curPk + curB]) { (TMP.brDone ||= {})[curPk + curB] = 1; toast(bi('Branch ' + b.no + ' complete!', 'Hoàn thành nhánh ' + b.no + '!')); R.stats[curPk] = subjStats(); save(); } }
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-arena],[data-an],[data-as],[data-aw],[data-aw2],[data-au],[data-ab],[data-am],[data-amt],[data-al],[data-aout],[data-aut],[data-autest],[data-aqr],[data-abw],[data-asave],[data-ard]'); if (!b) return;
+  const b = e.target.closest('[data-arena],[data-an],[data-as],[data-aw],[data-aw2],[data-au],[data-ab],[data-am],[data-amt],[data-al],[data-aout],[data-aut],[data-autest],[data-aqr],[data-abw],[data-asave],[data-ard],[data-arv]'); if (!b) return;
   if (b.dataset.arena !== undefined) { e.preventDefault(); e.stopPropagation(); on('home'); return; }
   if (!b.closest('#arena')) return;
   e.preventDefault();
@@ -1940,6 +1966,7 @@ document.addEventListener('click', e => {
   else if (b.dataset.abw) { selW = +b.dataset.abw; drawBoard(); }
   else if (b.dataset.au) openUnit(b.dataset.au);
   else if (b.dataset.ard) { TMP.readTab = b.dataset.ard; page = 'read'; draw(); window.scrollTo(0, 0); }
+  else if (b.dataset.arv) { TMP.readTab = 'rv'; TMP.rvSec = b.dataset.arv; page = 'read'; draw(); window.scrollTo(0, 0); }
   else if (b.dataset.ab) { curB = +b.dataset.ab; page = 'br'; draw(); }
   else if (b.dataset.am) { testKind = 'mk'; const U = UNITS[curPk]; if (!(unitBrDone(curPk) || isTest())) { toast(bi('Finish all the theory quizzes first.', 'Hãy làm xong các quiz lý thuyết trước.')); return; } mockMode = b.dataset.am; page = 'mock'; draw(); }
   else if (b.dataset.amt === 'start') { const K = tk(UNITS[curPk]); if (pkClosed(curPk)) { closedToast(); return; } if (((S[K.st] || {}).tries || 0) >= MAXT) return; S[K.st] = Object.assign(S[K.st] || {}, {run: {left: TEST_MS, ans: {}}, rev: null}); save(); drawMock(); }
@@ -1982,7 +2009,7 @@ const flushAll = () => { try { saveTestForm(); saveUtForm(); save(); if (GAS && 
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushAll(); else checkVersion(); });
 window.addEventListener('pagehide', flushAll);
 /* a new version on the server: offer to update (answers are saved first) */
-const BUILD = '1798890139';
+const BUILD = '1798898278';
 let verShown = false;
 async function checkVersion() {
   if (verShown || BUILD.startsWith('__')) return;
