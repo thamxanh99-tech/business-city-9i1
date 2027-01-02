@@ -1530,7 +1530,7 @@ function shell(main, keep) {
   if (!keep) scrollTo(0, 0);
   loadBoard().then(() => { const b = $a('#sidebd'); if (b) b.innerHTML = sideBoxHtml(); });
 }
-const ROUTES = {home: drawHome, chal: drawChal, board: drawBoard, prog: drawProg, rew: drawRew, guide: drawGuide, unit: drawUnit, br: drawBranch, mock: drawMock, utest: drawUtest};
+const ROUTES = {home: drawHome, chal: drawChal, board: drawBoard, prog: drawProg, rew: drawRew, guide: drawGuide, unit: drawUnit, br: drawBranch, read: drawRead, mock: drawMock, utest: drawUtest};
 function draw(keep) { if (!R.name && GAS) return drawLogin(); (ROUTES[page] || drawHome)(keep); }
 
 /* ---------- class board (shared by sidebar + leaderboard) ---------- */
@@ -1643,11 +1643,24 @@ function drawUnit() {
   R.stats[pk] = subjStats(); const st = R.stats[pk];
   shell(`${unitHead(pk)}
   <div class="counts" style="margin:10px 0 12px"><div class="count" style="border-color:${s.col};color:${s.col}">Learned<b>${st.l || 0}%</b></div><div class="count" style="border-color:#e09a00;color:#a86b00">Accuracy<b>${st.a == null ? '—' : st.a + '%'}</b></div><div class="count" style="border-color:var(--navy);color:var(--navy)">${bi('Week score', 'Điểm tuần')}<b>${W ? subjWeek(W, U.sid, R.stats, R.wd) : 0}%</b></div><div class="count" style="border-color:#f5c443;color:#a86b00">⭐ ${bi('Stars', 'Sao')}<b>${st.st || 0}</b></div></div>
-  ${obj}<h3 style="margin:14px 0 8px">${bi('Task 1 · Theory quiz', 'Nhiệm vụ 1 · Quiz lý thuyết')} <span class="note">(${(st.t || [0])[0]}%)</span></h3><p class="note">${bi('Read each branch, then answer its quiz. All branches together = 1 attempt.', 'Đọc từng nhánh rồi làm quiz. Tất cả các nhánh = 1 lần làm.')}</p>${quizCard(pk)}<div class="brlist">${cards}</div>
+  ${obj}${readCard(s)}<h3 style="margin:14px 0 8px">${bi('Task 1 · Theory quiz', 'Nhiệm vụ 1 · Quiz lý thuyết')} <span class="note">(${(st.t || [0])[0]}%)</span></h3><p class="note">${bi('Read each branch, then answer its quiz. All branches together = 1 attempt.', 'Đọc từng nhánh rồi làm quiz. Tất cả các nhánh = 1 lần làm.')}</p>${quizCard(pk)}<div class="brlist">${cards}</div>
   <h3 style="margin:18px 0 8px">${bi('Task 2 · Mock test', 'Nhiệm vụ 2 · Mock test (tổng ôn)')} <span class="note">(${(st.t || [0, 0])[1]}%)</span></h3>
   <div class="card mockc ${allDone || isTest() ? '' : 'locked'}" style="border-top:6px solid ${s.col}"><p>${bi(U.sid === 'eng' ? '15 questions on vocabulary and grammar.' : '15 questions: exam-style (Cambridge paper format) + Coursebook/Workbook.', U.sid === 'eng' ? '15 câu từ vựng và ngữ pháp.' : '15 câu: dạng đề thi (theo format đề Cambridge) + Coursebook/Workbook.')}</p>
    ${allDone || isTest() ? `<div class="row"><button class="btn" data-am="p">${bi('Practice mode', 'Chế độ luyện tập')}</button><button class="btn navy" data-am="t">${bi('Test mode', 'Chế độ kiểm tra')}</button></div><p class="note">${bi('Practice: bilingual answers, explanations and hints after each question. Test: timed, results at the end, up to 3 tries (best score counts).', 'Luyện tập: đáp án, giải thích và gợi ý song ngữ sau mỗi câu. Kiểm tra: có giờ, xem kết quả cuối bài, tối đa 3 lần (lấy điểm cao nhất).')} · ${bi('Test tries', 'Lần kiểm tra')}: ${m.tries}/${MAXT} · ${bi('Best', 'Cao nhất')}: ${m.bestN}/${m.n}</p>` : `<p class="note">${ICON.lock} ${bi('Finish attempt 1 of the theory quiz to unlock the mock test.', 'Làm xong lần 1 của quiz lý thuyết để mở mock test.')}</p>`}</div>
   ${UTEST[pk] ? utCard(pk) : utCard2(pk)}`);
+}
+function readCard(s) {
+  return `<div class="card readc" style="border-left:6px solid ${s.col}"><b>📖 ${bi('Optional revision · not scored', 'Ôn tập tự chọn · không tính điểm')}</b><p class="note">${bi('Read the whole unit before your test: the bilingual interactive book and the key knowledge (key terms, summary).', 'Đọc lại cả unit trước khi kiểm tra: sách tương tác song ngữ và kiến thức trọng tâm (thuật ngữ, tóm tắt).')}</p><div class="row"><button class="btn ghost" data-ard="book">📘 ${bi('Bilingual book', 'Sách song ngữ')}</button><button class="btn ghost" data-ard="kk">🔑 ${bi('Key knowledge', 'Kiến thức trọng tâm')}</button></div></div>`;
+}
+function drawRead(keep) {
+  const pk = curPk, U = UNITS[pk]; if (!U) { page = 'chal'; return drawChal(); }
+  useUnit(pk); const s = SUBJ.find(x => x.id === U.sid), tab = TMP.readTab || 'book';
+  const ids = [...new Set(U.branches.flatMap(b => b.subs))];
+  const tabs = `<div class="tabs"><button class="tab${tab === 'book' ? ' on' : ''}" data-ard="book" style="${tab === 'book' ? 'background:' + s.col : ''}">📘 ${bi('Bilingual book', 'Sách song ngữ')}</button><button class="tab${tab === 'kk' ? ' on' : ''}" data-ard="kk" style="${tab === 'kk' ? 'background:' + s.col : ''}">🔑 ${bi('Key knowledge', 'Kiến thức trọng tâm')}</button></div>`;
+  let body;
+  if (tab === 'book') body = ids.map(id => SUB[id]).filter(Boolean).map(x => `<section class="card theory"><h3>${x.no ? esc(x.no) + ' · ' : ''}${esc(tx(x))}</h3>${blocksHtml(x.blocks, true)}</section>`).join('') || `<p class="note">${bi('No reading for this unit yet.', 'Unit này chưa có bài đọc.')}</p>`;
+  else { let tt = ''; try { tt = BC.vocab && BC.vocab.length ? termTable() : ''; } catch (e) { tt = termCards(ids); } body = `<div class="card">${tt || termCards(ids)}</div>${summaryHtml()}`; }
+  shell(`${unitHead(pk, bi('Optional revision', 'Ôn tập tự chọn'))}<p class="note">${bi('Reading only – nothing here changes your score.', 'Chỉ để đọc ôn – phần này không ảnh hưởng điểm.')}</p>${tabs}${body}<div class="row brnav"><button class="btn ghost" data-au="${pk}">${bi('Unit menu', 'Về unit')}</button><button class="btn" data-ab="0">${bi('Go to Task 1', 'Sang Nhiệm vụ 1')} →</button></div>`, keep);
 }
 function utCard2(pk) {
   const u = utInfo(pk);
@@ -1916,7 +1929,7 @@ function afterAnswer() {
   if (page === 'br') { const b = UNITS[curPk].branches[curB], t = brStat(b), q = $a('#qbar'); if (q) q.innerHTML = qbarHtml(t); if (t.done && !(TMP.brDone || {})[curPk + curB]) { (TMP.brDone ||= {})[curPk + curB] = 1; toast(bi('Branch ' + b.no + ' complete!', 'Hoàn thành nhánh ' + b.no + '!')); R.stats[curPk] = subjStats(); save(); } }
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-arena],[data-an],[data-as],[data-aw],[data-aw2],[data-au],[data-ab],[data-am],[data-amt],[data-al],[data-aout],[data-aut],[data-autest],[data-aqr],[data-abw],[data-asave]'); if (!b) return;
+  const b = e.target.closest('[data-arena],[data-an],[data-as],[data-aw],[data-aw2],[data-au],[data-ab],[data-am],[data-amt],[data-al],[data-aout],[data-aut],[data-autest],[data-aqr],[data-abw],[data-asave],[data-ard]'); if (!b) return;
   if (b.dataset.arena !== undefined) { e.preventDefault(); e.stopPropagation(); on('home'); return; }
   if (!b.closest('#arena')) return;
   e.preventDefault();
@@ -1926,6 +1939,7 @@ document.addEventListener('click', e => {
   else if (b.dataset.aw2) { selW = +b.dataset.aw2; drawChal(); }
   else if (b.dataset.abw) { selW = +b.dataset.abw; drawBoard(); }
   else if (b.dataset.au) openUnit(b.dataset.au);
+  else if (b.dataset.ard) { TMP.readTab = b.dataset.ard; page = 'read'; draw(); window.scrollTo(0, 0); }
   else if (b.dataset.ab) { curB = +b.dataset.ab; page = 'br'; draw(); }
   else if (b.dataset.am) { testKind = 'mk'; const U = UNITS[curPk]; if (!(unitBrDone(curPk) || isTest())) { toast(bi('Finish all the theory quizzes first.', 'Hãy làm xong các quiz lý thuyết trước.')); return; } mockMode = b.dataset.am; page = 'mock'; draw(); }
   else if (b.dataset.amt === 'start') { const K = tk(UNITS[curPk]); if (pkClosed(curPk)) { closedToast(); return; } if (((S[K.st] || {}).tries || 0) >= MAXT) return; S[K.st] = Object.assign(S[K.st] || {}, {run: {left: TEST_MS, ans: {}}, rev: null}); save(); drawMock(); }
@@ -1968,7 +1982,7 @@ const flushAll = () => { try { saveTestForm(); saveUtForm(); save(); if (GAS && 
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushAll(); else checkVersion(); });
 window.addEventListener('pagehide', flushAll);
 /* a new version on the server: offer to update (answers are saved first) */
-const BUILD = '1798886719';
+const BUILD = '1798890139';
 let verShown = false;
 async function checkVersion() {
   if (verShown || BUILD.startsWith('__')) return;
