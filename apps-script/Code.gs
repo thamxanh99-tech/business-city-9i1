@@ -16,11 +16,11 @@ const CHUNK = 45000;              // một ô Google Sheet chứa tối đa 50 0
    best of 3 tries each; week score = average of the 3 (stats[pk].w) + 10 if the student worked on 7 different days that week (max 100).
    CAT: every 2 weeks = 1 column per subject, /10. Saves for a closed week are ignored 30 minutes after it closes. */
 const WEEKS = [
-  {w: 2, from: '2026-12-16', to: '2027-01-03', units: {Business: 'business', 'Toán': 'math', Science: 'science', English: 'english9'}},
-  {w: 3, from: '2026-12-23', to: '2027-01-03', units: {Business: 'business7', 'Toán': 'math9', Science: 'science2', English: 'english10'}},
+  {w: 2, from: '2026-12-16', to: '2027-01-05', units: {Business: 'business', 'Toán': 'math', Science: 'science', English: 'english9'}},
+  {w: 3, from: '2026-12-23', to: '2027-01-05', units: {Business: 'business7', 'Toán': 'math9', Science: 'science2', English: 'english10'}},
   {w: 4, from: '2027-01-04', to: '2027-01-10', units: {}}
 ];
-const CATS = [{n: 1, weeks: [2]}, {n: 2, weeks: [3, 4]}];
+const CATS = [{n: 1, weeks: [2, 3]}, {n: 2, weeks: [4]}];
 const CAT_SUBJ = ['Business', 'Toán', 'Science', 'English'];
 const GRACE_MIN = 30;
 const isTester_ = n => /\(test\)/i.test(n || '');

@@ -1403,14 +1403,14 @@ const SUBJ = [
 /* one unit (pack) per subject per week. A week opens 0:00 on its date and closes 23:59 on its last Sunday;
    after it closes students can only look back (Week 1 = trial, not shown). */
 const WEEKS = [
-  {w: 2, open: '2026-12-16', start: '2026-12-21', close: '2027-01-03', term: 'Week 2 · Term 3', units: {math: 'math', sci: 'science', eng: 'english9', bus: 'business'}},
-  {w: 3, open: '2026-12-23', start: '2026-12-28', close: '2027-01-03', term: 'Week 3 · Term 3', units: {math: 'math9', sci: 'science2', eng: 'english10', bus: 'business7'}},
+  {w: 2, open: '2026-12-16', start: '2026-12-21', close: '2027-01-05', term: 'Week 2 · Term 3', units: {math: 'math', sci: 'science', eng: 'english9', bus: 'business'}},
+  {w: 3, open: '2026-12-23', start: '2026-12-28', close: '2027-01-05', term: 'Week 3 · Term 3', units: {math: 'math9', sci: 'science2', eng: 'english10', bus: 'business7'}},
   {w: 4, open: '2027-01-04', start: '2027-01-04', close: '2027-01-10', term: 'Week 4 · Term 3 · Midterm 3', mid: true, units: {}}
 ];
-/* coursework (CAT) columns: every 2 weeks = 1 column per subject; Week 2 alone = CAT 1, Weeks 3 + 4 = CAT 2 */
+/* coursework (CAT) columns: CAT 1 = average of Weeks 2 and 3 (both due 05/01/2027); CAT 2 = Week 4 */
 const CATS = [
-  {n: 1, weeks: [2], from: '2026-12-16', to: '2027-01-03'},
-  {n: 2, weeks: [3, 4], from: '2026-12-23', to: '2027-01-10'}
+  {n: 1, weeks: [2, 3], from: '2026-12-16', to: '2027-01-05'},
+  {n: 2, weeks: [4], from: '2027-01-04', to: '2027-01-10'}
 ];
 const MAXT = 3, BONUS = 10, BONUS_DAYS = 7, LRN_WARN = 50, ACC_WARN = 60;
 const DAY = 86400000;
@@ -1426,7 +1426,7 @@ const isTest = () => /\(test\)/i.test(R.name || '');
 const wOpen = W => isTest() || today() >= W.open;
 const wClosed = W => !!W && !isTest() && today() > W.close;
 const openWeeks = () => WEEKS.filter(wOpen);
-const curWeekIdx = () => { let k = 0; WEEKS.forEach((W, i) => { if (today() >= W.open) k = i; }); return k; };
+const curWeekIdx = () => { let k = 0; WEEKS.forEach((W, i) => { if (today() >= W.open && Object.keys(W.units).length) k = i; }); return k; };
 const weekOfPk = pk => WEEKS.find(W => Object.values(W.units).includes(pk));
 const pkClosed = pk => wClosed(weekOfPk(pk));
 let selW = curWeekIdx(), page = 'home', curPk = null, curB = 0, mockMode = 'p', boardCache = null, boardAt = 0, timerT = null, testKind = 'mk';
@@ -1572,11 +1572,11 @@ function drawLogin() {
 const bb = (en, v) => `<span class="bb">${vi() ? v : en}<span class="bb2">${vi() ? en : v}</span></span>`;   /* both languages */
 function catNote() {
   return `<div class="cwbox rules"><b class="r">${bb('Weekly rules and marks', 'Quy định tuần và điểm')}</b><ul class="r">
-   <li>${bb('Each week opens at 0:00 on Monday and closes at 23:59 on Sunday. After it closes you can only look back.', 'Mỗi tuần mở 0:00 thứ Hai, đóng 23:59 Chủ nhật. Sau khi đóng chỉ được xem lại.')}</li>
+   <li>${bb('Weeks 2 and 3 close at 23:59 on Tuesday 05/01/2027. After that you can only look back.', 'Tuần 2 và Tuần 3 đóng lúc 23:59 thứ Ba 05/01/2027. Sau khi đóng chỉ được xem lại.')}</li>
    <li>${bb('Each task (theory quiz, mock test, unit test) can be done up to 3 times – your best score counts.', 'Mỗi nhiệm vụ (quiz lý thuyết, mock test, unit test) làm tối đa 3 lần, lấy điểm cao nhất.')}</li>
    <li>${bb('Week score = average of the best scores of the 3 tasks.', 'Điểm tuần = trung bình điểm cao nhất của 3 nhiệm vụ.')}</li>
    <li>${bb('Bonus +10% (max 100%) if you do work on 7 different days in the week. Only logging in does not count.', 'Thưởng +10% (tối đa 100%) nếu em làm bài đủ 7 ngày khác nhau trong tuần. Chỉ đăng nhập mà không làm thì không tính.')}</li>
-   <li>${bb('Coursework (CAT): every 2 weeks = 1 column, marked out of 10 [Column 1 = Week 2, Column 2 = Weeks 3 + 4].', 'Điểm thường xuyên CAT: cứ 2 tuần 1 cột, thang điểm 10 [Cột 1 = Tuần 2, Cột 2 = Tuần 3 + 4].')}</li></ul></div>`;
+   <li>${bb('Coursework (CAT), marked out of 10: Column 1 = average of Week 2 and Week 3 (deadline 23:59 Tuesday 05/01/2027).', 'Điểm thường xuyên CAT, thang điểm 10: Cột 1 = trung bình Tuần 2 và Tuần 3 (hạn chót 23:59 thứ Ba 05/01/2027).')}</li></ul></div>`;
 }
 function weekRange(W) { return dmy(W.open) + ' – ' + dmy(W.close); }
 function drawHome() {
@@ -1962,13 +1962,13 @@ const _gasSwitch = gasSwitch;
 gasSwitch = async function (name, then) { const r = await _gasSwitch(name, then); markDay(); if (isOn()) { if (curPk) useUnit(curPk); draw(); } return r; };
 window.__uts = unitTaskStats;
 /* for the parent report: the 3 tasks of every unit, recomputed from a student's saved work */
-window.__report = () => { const cur = BC.P && BC.P.key, out = {}; WEEKS.forEach(W => Object.entries(W.units).forEach(([sid, pk]) => { if (!R.subj[PACKS[pk].store]) { out[pk] = {w: W.w, sid, tasks: [0, 0, 0].map((_, i) => ({done: false, pct: 0})), score: 0}; return; } useUnit(pk); const T = taskList(pk); out[pk] = {w: W.w, sid, tasks: T.map(t => ({done: !!t.done, pct: Math.round(t.pct * 100)})), score: Math.round(T.reduce((a, t) => a + t.pct, 0) / 3 * 100)}; })); if (cur) activate(cur); return {units: out, wd: R.wd || []}; };
+window.__report = () => { const cur = BC.P && BC.P.key, out = {}; WEEKS.forEach(W => Object.entries(W.units).forEach(([sid, pk]) => { if (!R.subj[PACKS[pk].store]) { out[pk] = {w: W.w, sid, tasks: [0, 0, 0].map((_, i) => ({done: false, pct: 0})), score: 0}; return; } useUnit(pk); const T = taskList(pk); out[pk] = {w: W.w, sid, tasks: T.map(t => ({done: !!t.done, pct: Math.round(t.pct * 100)})), score: Math.round(T.reduce((a, t) => a + t.pct, 0) / 3 * 100)}; R.stats[pk] = subjStats(); out[pk].week = subjWeek(W, sid, R.stats, R.wd); out[pk].bonus = hasBonus(W, R.wd); })); if (cur) activate(cur); return {units: out, wd: R.wd || [], cat: CATS.map(C => ({n: C.n, weeks: C.weeks, subj: Object.fromEntries(SUBJ.map(x => [x.id, catMark(C, R.stats, R.wd, x.id)]))}))}; };
 /* leaving the page: save everything now */
 const flushAll = () => { try { saveTestForm(); saveUtForm(); save(); if (GAS && R.name) gasPush(); } catch (e) {} };
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushAll(); else checkVersion(); });
 window.addEventListener('pagehide', flushAll);
 /* a new version on the server: offer to update (answers are saved first) */
-const BUILD = '1798543831';
+const BUILD = '1798886719';
 let verShown = false;
 async function checkVersion() {
   if (verShown || BUILD.startsWith('__')) return;
